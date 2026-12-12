@@ -274,10 +274,42 @@ let catalogSearchTimer;
 $('catalogSearch').addEventListener('input',()=>{clearTimeout(catalogSearchTimer);catalogSearchTimer=setTimeout(loadCatalog,220);});
 $('catalogBrandFilter').addEventListener('change',loadCatalog);
 
+async function loadCatalogPhotoModelOptions(query=''){
+  const params=new URLSearchParams({limit:'500'});if(query.trim())params.set('q',query.trim());
+  try{
+    const data=await api(`/catalog/models?${params}`);
+    const select=$('catalogPhotoModel'),previous=select.value;
+    select.innerHTML='<option value="">Choisir un modèle</option>'+(data.items||[]).map(m=>`<option value="${escapeHtml(m.id)}">${escapeHtml(m.make)} · ${escapeHtml(m.model)} · ${fmt(m.generation_count)} générations</option>`).join('');
+    if((data.items||[]).some(m=>m.id===previous))select.value=previous;
+  }catch(error){$('catalogPhotoFeedback').textContent=error.message;}
+}
+let catalogPhotoSearchTimer;
+$('catalogPhotoModelSearch').addEventListener('input',()=>{clearTimeout(catalogPhotoSearchTimer);catalogPhotoSearchTimer=setTimeout(()=>loadCatalogPhotoModelOptions($('catalogPhotoModelSearch').value),250);});
+$('uploadCatalogPhoto').addEventListener('click',async()=>{
+  const modelId=$('catalogPhotoModel').value,file=$('catalogPhotoFile').files?.[0];
+  if(!modelId||!file){toast('Choisissez un modèle et une image.',true);return;}
+  if(!$('catalogPhotoRights').checked){toast('Confirmez les droits de cette image.',true);return;}
+  const body=new FormData();body.append('file',file);
+  body.append('author',$('catalogPhotoAuthor').value.trim());
+  body.append('license_name',$('catalogPhotoLicense').value.trim());
+  body.append('source_url',$('catalogPhotoSource').value.trim());
+  body.append('attribution',$('catalogPhotoAttribution').value.trim());
+  body.append('caption',$('catalogPhotoCaption').value.trim());
+  body.append('rights_confirmed','true');
+  const button=$('uploadCatalogPhoto'),feedback=$('catalogPhotoFeedback');
+  button.disabled=true;button.textContent='Ajout de la photo…';
+  try{
+    const result=await api(`/admin/catalog/models/${encodeURIComponent(modelId)}/photos`,{method:'POST',body});
+    feedback.textContent=`Photo ajoutée. Licence : ${result.license}. Attribution : ${result.attribution}`;
+    $('catalogPhotoFile').value='';toast('Photo ajoutée à la galerie du modèle.');
+    if(currentView==='catalog')loadCatalog();
+  }catch(error){feedback.textContent=error.message;toast(error.message,true);}
+  finally{button.disabled=false;button.textContent='Ajouter à la galerie →';}
+});
 $('adminLogin').addEventListener('click',async()=>{
   const entered=$('adminKey').value.trim();if(!entered){$('adminFeedback').textContent='Saisissez la clé administrateur.';return;}
   adminKeyValue=entered;
-  try{const status=await api('/admin/status');$('adminWorkspace').classList.remove('hidden');$('adminVehicles').textContent=fmt(status.vehicles);$('adminCountries').textContent=fmt(status.countries);$('adminRates').textContent=fmt(status.fx_rates);$('adminValuations').textContent=fmt(status.valuations);$('adminGalleryCount').textContent=`${status.vehicle_photos||0} images · ${status.vehicles_with_photos||0} modèles`;$('adminFeedback').textContent='Accès administrateur accordé. Modifiez les taux et enrichissez le catalogue en utilisant des données validées.';$('adminFeedback').style.color='#38876d';toast('Espace FAIR DATA déverrouillé.');refreshGalleryVehicleOptions();}
+  try{const status=await api('/admin/status');$('adminWorkspace').classList.remove('hidden');$('adminVehicles').textContent=fmt(status.vehicles);$('adminCountries').textContent=fmt(status.countries);$('adminRates').textContent=fmt(status.fx_rates);$('adminValuations').textContent=fmt(status.valuations);$('adminGalleryCount').textContent=`${status.vehicle_photos||0} images · ${status.vehicles_with_photos||0} modèles`;$('adminFeedback').textContent='Accès administrateur accordé. Modifiez les taux et enrichissez le catalogue en utilisant des données validées.';$('adminFeedback').style.color='#38876d';toast('Espace FAIR DATA déverrouillé.');refreshGalleryVehicleOptions();loadCatalogPhotoModelOptions();}
   catch(error){adminKeyValue='';$('adminWorkspace').classList.add('hidden');$('adminFeedback').textContent=error.message;$('adminFeedback').style.color='#b45d54';}
 });
 $('fxForm').addEventListener('submit',async(e)=>{e.preventDefault();try{const response=await api('/admin/fx-rates',{method:'POST',body:JSON.stringify({currency_code:$('fxCurrency').value.toUpperCase(),units_per_usd:Number($('fxRate').value),as_of:$('fxDate').value,source:$('fxSource').value,status:$('fxStatus').value})});toast(`Taux ${response.currency_code} enregistré.`);const meta=await api('/meta');metaData=meta;updateCurrencyNotice();$('metricRates').textContent=fmt(meta.fx_rates.length);$('fxState').textContent=`${meta.fx_rates.length} devises`;$('adminRates').textContent=fmt(meta.fx_rates.length);}
