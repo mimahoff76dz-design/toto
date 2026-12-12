@@ -117,7 +117,11 @@ def health():
         valuations = conn.execute("SELECT COUNT(*) AS n FROM valuations").fetchone()["n"]
         rates = conn.execute("SELECT COUNT(*) AS n FROM fx_rates").fetchone()["n"]
         photos = conn.execute("SELECT COUNT(*) AS n FROM vehicle_photos").fetchone()["n"]
-    return {"status":"ok","app":"FAIR VALUE","version":"0.3.1","database":"connected","catalogue_records":vehicles,"fx_records":rates,"vehicle_photos":photos,"valuations_saved":valuations,"external_apis":False}
+        models = conn.execute("SELECT COUNT(*) AS n FROM catalog_models").fetchone()["n"]
+        generations = conn.execute("SELECT COUNT(*) AS n FROM catalog_generations").fetchone()["n"]
+        engines = conn.execute("SELECT COUNT(*) AS n FROM catalog_engines").fetchone()["n"]
+        model_photos = conn.execute("SELECT COUNT(*) AS n FROM catalog_photos WHERE verified=1").fetchone()["n"]
+    return {"status":"ok","app":"FAIR VALUE","version":"0.3.1","database":"connected","catalogue_records":vehicles,"catalogue_models":models,"catalogue_generations":generations,"catalogue_engines":engines,"catalogue_model_photos":model_photos,"fx_records":rates,"vehicle_photos":photos,"valuations_saved":valuations,"external_apis":False}
 
 
 @app.get("/api/meta")
@@ -125,6 +129,9 @@ def meta():
     with db_session() as conn:
         rates = [dict(r) for r in conn.execute("SELECT currency_code,units_per_usd,as_of,source,status FROM fx_rates ORDER BY currency_code").fetchall()]
         counts = conn.execute("SELECT COUNT(*) AS n FROM vehicles WHERE active=1").fetchone()["n"]
+        model_count = conn.execute("SELECT COUNT(*) AS n FROM catalog_models").fetchone()["n"]
+        generation_count = conn.execute("SELECT COUNT(*) AS n FROM catalog_generations").fetchone()["n"]
+        engine_count = conn.execute("SELECT COUNT(*) AS n FROM catalog_engines").fetchone()["n"]
     currencies = {}
     for c in COUNTRIES:
         currencies.setdefault(c["currency"], {"code":c["currency"],"symbol":c["currency_symbol"],"name":c["currency_name"]})
@@ -133,9 +140,12 @@ def meta():
         "currencies":sorted(currencies.values(), key=lambda x:x["code"]),
         "fx_rates":rates,
         "catalogue_count":counts,
-        "catalogue_coverage":"starter",
+        "catalogue_coverage":"hierarchical_2016_2026" if model_count else "starter",
+        "catalogue_models":model_count,
+        "catalogue_generations":generation_count,
+        "catalogue_engines":engine_count,
         "rates_notice":"Les taux fournis avec la version de démonstration ne sont pas des cotations actuelles. Les mettre à jour via l'administration avant toute décision financière.",
-        "data_notice":"Le catalogue initial est un échantillon de démarrage, pas encore un inventaire exhaustif du parc automobile mondial."
+        "data_notice":"Le catalogue hiérarchique est un référentiel technique. Les prix non vérifiés ne sont jamais utilisés pour calculer une estimation."
     }
 
 
