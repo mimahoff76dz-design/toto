@@ -49,7 +49,7 @@ $('todayDate').textContent=new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:
 
 async function initialize() {
   try {
-    const [meta, brands, vehicles, health] = await Promise.all([api('/meta'),api('/brands'),api('/vehicles?limit=500'),api('/health')]);
+    const [meta, brands, vehicles, health] = await Promise.all([api('/meta'),api('/brands'),api('/vehicles?limit=5000'),api('/health')]);
     metaData=meta; allVehicles=vehicles;
     populateCountries(meta.countries);
     populateBrands(brands);
@@ -83,7 +83,7 @@ function populateBrands(brands) {
     selectedVehicle=null; resetVehiclePreview();
     if(!brand){$('vehicleSelect').innerHTML=`<option value="">Sélectionnez d'abord un constructeur</option>`;return;}
     try{
-      brandVehicleCache=await api(`/vehicles?brand=${encodeURIComponent(brand)}&limit=500`);
+      brandVehicleCache=(await api(`/vehicles?brand=${encodeURIComponent(brand)}&limit=5000`)).filter(v=>v.pricing_available!==false);
       $('vehicleSelect').innerHTML='<option value="">Choisir un modèle / une version</option>'+brandVehicleCache.map(v=>`<option value="${escapeHtml(v.id)}">${escapeHtml(v.model)} · ${escapeHtml(v.trim||v.generation||'Version')} (${v.year_start}–${v.year_end})</option>`).join('');
       $('vehicleSelect').disabled=false;
     }catch(error){$('vehicleSelect').innerHTML='<option value="">Erreur de chargement</option>';toast(error.message,true);}
@@ -240,11 +240,30 @@ $('refreshHistory').addEventListener('click',loadHistory);
 function populateCatalogBrandFilter(brands){$('catalogBrandFilter').innerHTML='<option value="">Toutes les marques</option>'+brands.map(b=>`<option value="${escapeHtml(b.name)}">${escapeHtml(b.name)}</option>`).join('');}
 async function loadCatalog(){
   const q=$('catalogSearch').value.trim();const brand=$('catalogBrandFilter').value;
-  const params=new URLSearchParams({limit:'500'});if(q)params.set('q',q);if(brand)params.set('brand',brand);
-  try{const items=await api(`/vehicles?${params}`);$('catalogCount').textContent=`${items.length} fiches`;const grid=$('catalogGrid');
-    if(!items.length){grid.innerHTML='<div class="empty-state"><b>Aucun véhicule trouvé</b><small>Essayez un autre terme ou ajoutez une fiche dans FAIR DATA.</small></div>';return;}
-    grid.innerHTML=items.map(v=>`<article class="vehicle-card"><img src="${escapeHtml(v.image_path||'/static/car-placeholder.svg')}" alt="Visuel de ${escapeHtml(v.make)} ${escapeHtml(v.model)}"/><div class="vehicle-card-copy"><small>${escapeHtml(v.make.toUpperCase())} · ${escapeHtml(v.generation||'Génération non précisée')}</small><h3>${escapeHtml(v.model)} ${escapeHtml(v.trim||'')}</h3><p>${escapeHtml(v.engine||'Motorisation non renseignée')} · ${escapeHtml(v.fuel||'—')}</p><div class="vehicle-card-footer"><span>${v.year_start}–${v.year_end} · ${fmt(v.photo_count||0)} photo(s)</span><button data-estimate="${escapeHtml(v.id)}">Évaluer ↗</button></div></div></article>`).join('');
-    grid.querySelectorAll('[data-estimate]').forEach(b=>b.addEventListener('click',()=>chooseVehicleForEstimate(b.dataset.estimate).catch(e=>toast(e.message,true))));
+  const params=new URLSearchParams({limit:'500',offset:'0'});if(q)params.set('q',q);if(brand)params.set('brand',brand);
+  try{
+    const data=await api(`/catalog/models?${params}`);
+    const items=data.items||[];$('catalogCount').textContent=`${fmt(data.total)} modèles`;
+    const grid=$('catalogGrid');
+    if(!items.length){grid.innerHTML='<div class="empty-state"><b>Aucun modèle trouvé</b><small>Importez le référentiel mondial via FAIR DATA.</small></div>';return;}
+    grid.innerHTML=items.map(m=>`<article class="vehicle-card catalog-model-card"><img src="/static/car-placeholder.svg" alt="Visuel de ${escapeHtml(m.make)} ${escapeHtml(m.model)}"/><div class="vehicle-card-copy"><small>${escapeHtml(m.make.toUpperCase())} · MODÈLE</small><h3>${escapeHtml(m.model)}</h3><p>${m.year_start||'—'}–${m.year_end||'—'} · ${fmt(m.generation_count)} générations · ${fmt(m.engine_count)} motorisations</p><div class="vehicle-card-footer"><span>Catalogue technique</span><button type="button" data-model-details="${escapeHtml(m.id)}">Voir les générations ↗</button></div><div class="catalog-model-details" id="details-${escapeHtml(m.id)}"></div></div></article>`).join('');
+    grid.querySelectorAll('[data-model-details]').forEach(button=>button.addEventListener('click',async()=>{
+      const modelId=button.dataset.modelDetails, target=$(`details-${modelId}`);
+      if(target.dataset.loaded==='1'){target.classList.toggle('hidden');return;}
+      button.disabled=true;button.textContent='Chargement…';
+      try{
+        const response=await api(`/catalog/models/${encodeURIComponent(modelId)}/generations`);
+        target.innerHTML=(response.generations||[]).map(g=>`<details class="catalog-generation"><summary><b>${escapeHtml(g.generation)}</b> · ${g.year_start||'—'}–${g.year_end||'—'} · ${fmt(g.engine_count)} motorisations</summary><div class="catalog-engine-list" data-generation="${escapeHtml(g.id)}">Chargement des motorisations…</div></details>`).join('')||'<p>Aucune génération documentée.</p>';
+        target.dataset.loaded='1';target.classList.remove('hidden');button.textContent='Masquer les générations';
+        target.querySelectorAll('[data-generation]').forEach(async container=>{
+          try{
+            const engines=await api(`/catalog/generations/${encodeURIComponent(container.dataset.generation)}/engines`);
+            container.innerHTML=(engines.engines||[]).map(e=>`<div class="catalog-engine"><b>${escapeHtml(e.engine_label)}</b><small>${escapeHtml(e.fuel_type||'Carburant non renseigné')} · ${escapeHtml(e.transmission||'Boîte non renseignée')} · ${e.power_hp?fmt(e.power_hp)+' ch':'Puissance non renseignée'} · ${escapeHtml(e.drivetrain||'')}</small><small>${e.displacement_cc?fmt(e.displacement_cc)+' cm³ · ':''}${e.cylinders?fmt(e.cylinders)+' cylindres · ':''}${e.top_speed_kmh?fmt(e.top_speed_kmh)+' km/h':' '}</small><em>Fiche technique uniquement · prix non vérifié</em></div>`).join('')||'<p>Aucune motorisation documentée.</p>';
+          }catch(error){container.textContent=error.message;}
+        });
+      }catch(error){target.textContent=error.message;button.textContent='Réessayer';}
+      finally{button.disabled=false;}
+    }));
   }catch(error){toast(error.message,true);}
 }
 let catalogSearchTimer;
@@ -267,7 +286,7 @@ $('exportData').addEventListener('click',async()=>{try{const data=await api('/ad
 
 async function refreshGalleryVehicleOptions(query=''){
   try{
-    const params=new URLSearchParams({limit:'500'});if(query.trim())params.set('q',query.trim());
+    const params=new URLSearchParams({limit:'5000'});if(query.trim())params.set('q',query.trim());
     const items=await api(`/vehicles?${params}`);const select=$('photoVehicleSelect');const previous=select.value;
     select.innerHTML='<option value="">Choisir le véhicule exact</option>'+items.map(v=>`<option value="${escapeHtml(v.id)}">${escapeHtml(v.make)} ${escapeHtml(v.model)} · ${escapeHtml(v.generation||'Génération ?')} · ${escapeHtml(v.trim||'Version ?')} (${v.year_start}–${v.year_end})</option>`).join('');
     if(items.some(v=>v.id===previous))select.value=previous;else if(items.length===1)select.value=items[0].id;
