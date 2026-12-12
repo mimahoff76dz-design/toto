@@ -138,6 +138,46 @@ python -m compileall -q app
 
 La suite couvre les routes API principales, les calculs, l'absence de taux utilisable, comparables, règles de marché, facteurs réparation, import ZIP, validation d'images, isolement des historiques / photos, contrôle d'accès et rapport PDF.
 
+
+## Catalogue mondial hiérarchique (2016–2026)
+
+Le catalogue technique est désormais séparé en trois niveaux relationnels :
+
+1. **Modèles** (catalog_models) : constructeur, nom du modèle et plage d'années.
+2. **Générations** (catalog_generations) : génération, années et carrosserie.
+3. **Motorisations** (catalog_engines) : libellé moteur, carburant, cylindres, cylindrée, puissance, couple, boîte, transmission intégrale, performances et dimensions.
+
+Les variantes importées sont également exposées dans le catalogue véhicule historique pour préserver la compatibilité de l'application. Elles portent pricing_available=false et un MSRP nul tant qu'un prix de référence vérifié n'a pas été ajouté. L'API d'estimation refuse ces fiches : elles ne peuvent donc pas produire une valeur artificielle.
+
+### Import du référentiel ouvert
+
+Le jeu gor3a/vehicle-makes-models fournit un CSV d'environ 31 520 variantes moteur, 3 640 modèles et 8 102 générations à l'échelle mondiale. L'importateur filtre les générations qui chevauchent 2016–2026 et conserve la source et la licence. Les années de fin vides sont traitées comme des générations toujours en cours.
+
+**Attention licence :** les données sont sous ODbL 1.0. L'attribution à vehicle-makes-models et autoevolution.com est requise. Une base adaptée diffusée publiquement doit être proposée sous ODbL (partage à l'identique). Vérifiez cette obligation avant toute redistribution commerciale du catalogue. Le code de l'application et la base de données doivent rester distingués juridiquement.
+
+Depuis Windows PowerShell, après avoir défini les deux variables d'environnement :
+
+```powershell
+$env:FAIR_VALUE_BASE_URL = "https://VOTRE-SERVICE.onrender.com"
+$env:FAIR_VALUE_ADMIN_KEY = "VOTRE_CLE_ADMIN"
+python scripts/import_global_catalog.py
+```
+
+Le script télécharge le CSV source puis l'envoie à POST /api/admin/catalog/import-hierarchy. Il n'écrit pas le CSV dans le dépôt et n'expose pas la clé dans les arguments de commande. L'import est également disponible dans FAIR DATA / Admin via le champ d'import CSV.
+
+### API hiérarchique
+
+| Route | Fonction |
+|---|---|
+| GET /api/catalog/models?q=&brand=&limit=&offset= | Rechercher les modèles |
+| GET /api/catalog/models/{model_id}/generations | Lister les générations |
+| GET /api/catalog/generations/{generation_id}/engines | Lister les motorisations et spécifications |
+| GET /api/catalog/models/{model_id}/photos | Galerie du modèle |
+| POST /api/admin/catalog/import-hierarchy | Importer le CSV hiérarchique |
+| POST /api/admin/catalog/models/{model_id}/photos | Ajouter une photo avec auteur, licence, URL source et attribution |
+
+Les photos ne sont pas téléchargées automatiquement depuis des moteurs de recherche. Chaque image doit avoir une licence compatible, un auteur, une source et une attribution enregistrés. Le stockage actuel reste local : une solution persistante est nécessaire sur Render avant de charger une grande bibliothèque photo.
+
 ## Pistes de données ouvertes à évaluer (non incluses automatiquement)
 
 - **VehiclesDB / Hugging Face** : dataset CC BY 4.0 de quelque 16,5 k lignes de modèles, avec marque, modèle, types de carrosserie, pays et années de vie ; le niveau de détail ne suffit pas à lui seul pour des finitions / motorisations précises. Source : https://huggingface.co/datasets/vehiclesdb/vehiclesdb
