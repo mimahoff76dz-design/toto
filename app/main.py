@@ -251,6 +251,63 @@ async def import_hierarchical_catalog(
     }
 
 
+@app.post("/api/admin/catalog/models/{model_id}/photos")
+async def upload_catalog_model_photo(
+    model_id: str,
+    file: UploadFile = File(...),
+    author: str = Form(""),
+    license_name: str = Form(...),
+    source_url: str = Form(...),
+    attribution: str = Form(...),
+    caption: str = Form(""),
+    rights_confirmed: bool = Form(False),
+    x_admin_key: str | None = Header(default=None),
+):
+    require_admin(x_admin_key)
+    if not rights_confirmed or not all(v.strip() for v in (license_name, source_url, attribution)):
+        raise HTTPException(status_code=422, detail="Confirmez les droits et renseignez licence, source URL et attribution.")
+    allowed = {"image/jpeg":"JPEG","image/png":"PNG","image/webp":"WEBP"}
+    if file.content_type not in allowed:
+        raise HTTPException(status_code=415, detail="Format accepté : JPEG, PNG ou WebP.")
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Image limitée à 8 Mo.")
+    try:
+        with Image.open(BytesIO(content)) as image:
+            if image.format != allowed[file.content_type]:
+                raise ValueError("Type MIME et contenu différents.")
+            image.verify()
+        with Image.open(BytesIO(content)) as image:
+            image.load()
+            if image.width < 120 or image.height < 80 or image.width * image.height > 40_000_000:
+                raise ValueError("Dimensions non autorisées.")
+            if image.mode not in ("RGB","RGBA"):
+                image = image.convert("RGB")
+            output = BytesIO()
+            image.save(output, format="WEBP", quality=88, method=6)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Image invalide : {exc}")
+    with db_session() as conn:
+        if not conn.execute("SELECT 1 FROM catalog_models WHERE id=?", (model_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="Modèle introuvable.")
+    folder = STATIC_DIR / "uploads" / "catalog-gallery"
+    folder.mkdir(parents=True, exist_ok=True)
+    filename = f"{uuid.uuid4().hex}.webp"
+    path = folder / filename
+    path.write_bytes(output.getvalue())
+    photo_id = "CPH-" + uuid.uuid4().hex[:16].upper()
+    try:
+        with db_session() as conn:
+            conn.execute("""INSERT INTO catalog_photos
+                (id,model_id,image_path,caption,author,license,source_url,attribution,verified,created_at)
+                VALUES(?,?,?,?,?,?,?,?,1,?)""",
+                (photo_id,model_id,f"/static/uploads/catalog-gallery/{filename}",caption.strip() or file.filename or "Photo du modèle",author.strip() or None,license_name.strip(),source_url.strip(),attribution.strip(),datetime.now(timezone.utc).isoformat()))
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+    return {"id":photo_id,"model_id":model_id,"image_path":f"/static/uploads/catalog-gallery/{filename}","license":license_name,"source_url":source_url,"attribution":attribution}
+
+
 @app.get("/api/catalog/models/{model_id}/photos")
 def catalog_model_photos(model_id: str):
     with db_session() as conn:
@@ -273,7 +330,8 @@ def catalog_models(q: str | None = None, brand: str | None = None, limit: int = 
     where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     with db_session() as conn:
         rows = conn.execute("""SELECT m.*, COUNT(DISTINCT g.id) AS generation_count,
-            COUNT(DISTINCT e.id) AS engine_count
+            COUNT(DISTINCT e.id) AS engine_count,
+            (SELECT COUNT(*) FROM catalog_photos p WHERE p.model_id=m.id AND p.verified=1) AS photo_count
             FROM catalog_models m
             LEFT JOIN catalog_generations g ON g.model_id=m.id
             LEFT JOIN catalog_engines e ON e.generation_id=g.id""" + where +
