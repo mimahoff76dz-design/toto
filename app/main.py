@@ -383,8 +383,8 @@ def vehicles(brand: str | None = None, q: str | None = None, limit: int = 250, o
         clauses.append("(make LIKE ? OR model LIKE ? OR generation LIKE ? OR trim LIKE ?)")
         term = f"%{q}%"
         params.extend([term, term, term, term])
-    sql = "SELECT vehicles.*, (SELECT COUNT(*) FROM vehicle_photos p WHERE p.vehicle_id=vehicles.id) AS photo_count FROM vehicles WHERE " + " AND ".join(clauses) + " ORDER BY make COLLATE NOCASE, model COLLATE NOCASE LIMIT ?"
-    params.append(limit)
+    sql = "SELECT vehicles.*, (SELECT COUNT(*) FROM vehicle_photos p WHERE p.vehicle_id=vehicles.id) AS photo_count FROM vehicles WHERE " + " AND ".join(clauses) + " ORDER BY make COLLATE NOCASE, model COLLATE NOCASE LIMIT ? OFFSET ?"
+    params.extend([limit, offset])
     with db_session() as conn:
         rows = conn.execute(sql, params).fetchall()
     return [row_to_vehicle(r) for r in rows]
