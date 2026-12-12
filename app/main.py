@@ -1,4 +1,6 @@
 import json
+import csv
+import hashlib
 import uuid
 import zipfile
 import stat
@@ -135,6 +137,128 @@ def meta():
         "rates_notice":"Les taux fournis avec la version de démonstration ne sont pas des cotations actuelles. Les mettre à jour via l'administration avant toute décision financière.",
         "data_notice":"Le catalogue initial est un échantillon de démarrage, pas encore un inventaire exhaustif du parc automobile mondial."
     }
+
+
+@app.post("/api/admin/catalog/import-hierarchy")
+async def import_hierarchical_catalog(
+    file: UploadFile = File(...),
+    source_url: str = Form(...),
+    data_license: str = Form(...),
+    source_name: str = Form("vehicle-makes-models / autoevolution"),
+    x_admin_key: str | None = Header(default=None),
+):
+    """Import generation/engine rows from an attributed CSV dataset."""
+    require_admin(x_admin_key)
+    if not source_url.strip() or not data_license.strip():
+        raise HTTPException(status_code=422, detail="La source et la licence sont obligatoires.")
+    if not (file.filename or "").lower().endswith(".csv"):
+        raise HTTPException(status_code=415, detail="Fournissez un fichier CSV.")
+    raw = await file.read(100 * 1024 * 1024 + 1)
+    if len(raw) > 100 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="CSV limité à 100 Mo.")
+    try:
+        decoded = raw.decode("utf-8-sig")
+        try:
+            dialect = csv.Sniffer().sniff(decoded[:8192], delimiters=",;\\t")
+        except csv.Error:
+            dialect = csv.excel
+        reader = csv.DictReader(decoded.splitlines(), dialect=dialect)
+        required = {"make", "model", "generation", "gen_year_start", "gen_year_end", "engine_label"}
+        if not reader.fieldnames or not required.issubset(set(reader.fieldnames)):
+            raise ValueError("Colonnes requises absentes : " + ", ".join(sorted(required)))
+        records = list(reader)
+        if len(records) > 100000:
+            raise ValueError("100 000 lignes maximum par import.")
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"CSV invalide : {exc}")
+
+    now = datetime.now(timezone.utc).isoformat()
+    models_seen, generations_seen, engines_seen, variants_seen = set(), set(), set(), set()
+    skipped = 0
+    def number(row, key):
+        value = (row.get(key) or "").strip()
+        if not value:
+            return None
+        try:
+            return float(value.replace(",", "."))
+        except ValueError:
+            return None
+    def stable_id(*parts):
+        return hashlib.sha256("|".join(str(p or "").strip().casefold() for p in parts).encode("utf-8")).hexdigest()[:24]
+    with db_session() as conn:
+        for row in records:
+            make, model = (row.get("make") or "").strip(), (row.get("model") or "").strip()
+            generation = (row.get("generation") or "").strip()
+            engine_label = (row.get("engine_label") or "").strip()
+            start, end = number(row, "gen_year_start"), number(row, "gen_year_end")
+            if not make or not model or not generation or not engine_label or start is None or end is None:
+                skipped += 1
+                continue
+            start, end = int(start), int(end)
+            if end < 2016 or start > 2026 or end < start:
+                skipped += 1
+                continue
+            # Exclude clearly non-passenger categories, retain cars/SUVs/vans/pickups.
+            body = (row.get("body_type") or "").strip()
+            if re.search(r"motorcycle|scooter|bus|coach|tractor|heavy truck|semi.?truck", body, re.I):
+                skipped += 1
+                continue
+            model_id = "mdl-" + stable_id(make, model)
+            generation_id = "gen-" + stable_id(make, model, generation)
+            engine_id = "eng-" + stable_id(make, model, generation, engine_label, row.get("fuel_type"), row.get("transmission"), row.get("drivetrain"))
+            models_seen.add(model_id); generations_seen.add(generation_id); engines_seen.add(engine_id)
+            conn.execute("""INSERT OR IGNORE INTO catalog_models
+                (id,make,model,year_start,year_end,source,source_url,data_license,imported_at)
+                VALUES(?,?,?,?,?,?,?,?,?)""",
+                (model_id,make,model,start,end,source_name,source_url,data_license,now))
+            conn.execute("""INSERT OR IGNORE INTO catalog_generations
+                (id,model_id,generation,year_start,year_end,body_type)
+                VALUES(?,?,?,?,?,?)""",
+                (generation_id,model_id,generation,start,end,body or None))
+            numeric = {key:number(row,key) for key in (
+                "cylinders","displacement_cc","power_hp","torque_nm","zero_to_100_s",
+                "top_speed_kmh","fuel_economy_combined_l100","length_mm","width_mm",
+                "height_mm","wheelbase_mm","curb_weight_kg")}
+            specs = {k:(v if v is not None else row.get(k)) for k,v in numeric.items()}
+            conn.execute("""INSERT OR IGNORE INTO catalog_engines
+                (id,generation_id,engine_label,fuel_type,cylinders,displacement_cc,power_hp,
+                 torque_nm,transmission,drivetrain,zero_to_100_s,top_speed_kmh,
+                 fuel_economy_combined_l100,length_mm,width_mm,height_mm,wheelbase_mm,
+                 curb_weight_kg,raw_specs_json,source,source_url,data_license,imported_at)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (engine_id,generation_id,engine_label,(row.get("fuel_type") or "").strip() or None,
+                 numeric["cylinders"],numeric["displacement_cc"],numeric["power_hp"],numeric["torque_nm"],
+                 (row.get("transmission") or "").strip() or None,(row.get("drivetrain") or "").strip() or None,
+                 numeric["zero_to_100_s"],numeric["top_speed_kmh"],numeric["fuel_economy_combined_l100"],
+                 numeric["length_mm"],numeric["width_mm"],numeric["height_mm"],numeric["wheelbase_mm"],
+                 numeric["curb_weight_kg"],json.dumps(specs,ensure_ascii=False),source_name,source_url,data_license,now))
+            vehicle_id = "vehicle-" + engine_id
+            fuel = (row.get("fuel_type") or "").strip() or None
+            transmission = (row.get("transmission") or "").strip() or None
+            conn.execute("""INSERT OR IGNORE INTO vehicles
+                (id,make,model,generation,trim,year_start,year_end,engine,fuel,transmission,body,
+                 msrp_usd,vehicle_class,image_path,source,active,updated_at,pricing_available,
+                 catalog_engine_id,data_license,source_url)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,0,'mainstream','/static/car-placeholder.svg',?,1,?,0,?,?,?)""",
+                (vehicle_id,make,model,generation,engine_label,start,end,engine_label,fuel,transmission,
+                 body or None,source_name,now,engine_id,data_license,source_url))
+            variants_seen.add(vehicle_id)
+    return {
+        "models_upserted":len(models_seen),"generations_upserted":len(generations_seen),
+        "engines_upserted":len(engines_seen),"catalogue_only_variants":len(variants_seen),
+        "skipped_rows":skipped,"source":source_name,"license":data_license,
+        "notice":"Les variantes importées sans MSRP vérifié sont consultables mais non valorisables."
+    }
+
+
+@app.get("/api/catalog/models/{model_id}/photos")
+def catalog_model_photos(model_id: str):
+    with db_session() as conn:
+        if not conn.execute("SELECT 1 FROM catalog_models WHERE id=?", (model_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="Modèle introuvable.")
+        rows = conn.execute("""SELECT * FROM catalog_photos WHERE model_id=? AND verified=1
+            ORDER BY created_at DESC""", (model_id,)).fetchall()
+    return {"model_id":model_id,"photos":[dict(r) for r in rows]}
 
 
 @app.get("/api/catalog/models")
