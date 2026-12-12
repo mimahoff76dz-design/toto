@@ -81,6 +81,57 @@ def init_db():
         );
         CREATE INDEX IF NOT EXISTS idx_vehicle_photos_vehicle ON vehicle_photos(vehicle_id, sort_order, created_at);
         """)
+        vehicle_columns = {row[1] for row in conn.execute("PRAGMA table_info(vehicles)").fetchall()}
+        for column, declaration in {
+            "pricing_available": "INTEGER NOT NULL DEFAULT 1",
+            "catalog_engine_id": "TEXT",
+            "data_license": "TEXT",
+            "source_url": "TEXT",
+        }.items():
+            if column not in vehicle_columns:
+                conn.execute(f"ALTER TABLE vehicles ADD COLUMN {column} {declaration}")
+
+        # Normalized catalogue: model -> generation -> engine. Legacy vehicles remain
+        # the valuation-facing records, while catalog_engine_id links each engine row.
+        conn.executescript("""
+        CREATE TABLE IF NOT EXISTS catalog_models (
+          id TEXT PRIMARY KEY, make TEXT NOT NULL, model TEXT NOT NULL,
+          year_start INTEGER, year_end INTEGER, source TEXT NOT NULL,
+          source_url TEXT NOT NULL, data_license TEXT NOT NULL, imported_at TEXT NOT NULL,
+          UNIQUE(make, model)
+        );
+        CREATE INDEX IF NOT EXISTS idx_catalog_models_make ON catalog_models(make);
+        CREATE TABLE IF NOT EXISTS catalog_generations (
+          id TEXT PRIMARY KEY, model_id TEXT NOT NULL, generation TEXT NOT NULL,
+          year_start INTEGER, year_end INTEGER, body_type TEXT,
+          UNIQUE(model_id, generation),
+          FOREIGN KEY(model_id) REFERENCES catalog_models(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_catalog_generations_model ON catalog_generations(model_id);
+        CREATE TABLE IF NOT EXISTS catalog_engines (
+          id TEXT PRIMARY KEY, generation_id TEXT NOT NULL, engine_label TEXT NOT NULL,
+          fuel_type TEXT, cylinders INTEGER, displacement_cc REAL, power_hp REAL,
+          torque_nm REAL, transmission TEXT, drivetrain TEXT, zero_to_100_s REAL,
+          top_speed_kmh REAL, fuel_economy_combined_l100 REAL,
+          length_mm REAL, width_mm REAL, height_mm REAL, wheelbase_mm REAL,
+          curb_weight_kg REAL, raw_specs_json TEXT NOT NULL DEFAULT '{}',
+          source TEXT NOT NULL, source_url TEXT NOT NULL, data_license TEXT NOT NULL,
+          imported_at TEXT NOT NULL,
+          UNIQUE(generation_id, engine_label, fuel_type, transmission, drivetrain),
+          FOREIGN KEY(generation_id) REFERENCES catalog_generations(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_catalog_engines_generation ON catalog_engines(generation_id);
+        CREATE TABLE IF NOT EXISTS catalog_photos (
+          id TEXT PRIMARY KEY, model_id TEXT, generation_id TEXT, engine_id TEXT,
+          image_path TEXT NOT NULL, caption TEXT, author TEXT, license TEXT NOT NULL,
+          source_url TEXT NOT NULL, attribution TEXT NOT NULL, verified INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          FOREIGN KEY(model_id) REFERENCES catalog_models(id) ON DELETE CASCADE,
+          FOREIGN KEY(generation_id) REFERENCES catalog_generations(id) ON DELETE CASCADE,
+          FOREIGN KEY(engine_id) REFERENCES catalog_engines(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_catalog_photos_model ON catalog_photos(model_id, generation_id);
+        """)
         valuation_columns = {row[1] for row in conn.execute("PRAGMA table_info(valuations)").fetchall()}
         if "owner_session" not in valuation_columns:
             conn.execute("ALTER TABLE valuations ADD COLUMN owner_session TEXT")

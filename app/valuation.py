@@ -54,6 +54,10 @@ def _fresh_verified_date(value, max_age_days=7):
 
 
 def calculate_valuation(payload: dict, vehicle: dict, conn=None):
+    # Catalogue-only records have no verified manufacturer price. Never calculate
+    # a synthetic valuation from a missing MSRP.
+    if not vehicle.get("pricing_available", float(vehicle.get("msrp_usd") or 0) > 0) or float(vehicle.get("msrp_usd") or 0) <= 0:
+        raise ValueError("Cette fiche est disponible à titre technique uniquement : aucun prix de référence vérifié n'est enregistré, donc FAIR VALUE ne peut pas calculer d'estimation.")
     own_conn = conn is None
     if own_conn:
         context = db_session()

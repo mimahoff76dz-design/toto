@@ -1,4 +1,6 @@
 import json
+import csv
+import hashlib
 import uuid
 import zipfile
 import stat
@@ -91,6 +93,7 @@ def row_to_vehicle(row):
         return None
     d = dict(row)
     d["active"] = bool(d.get("active", 1))
+    d["pricing_available"] = bool(d.get("pricing_available", float(d.get("msrp_usd") or 0) > 0))
     return d
 
 
@@ -114,7 +117,11 @@ def health():
         valuations = conn.execute("SELECT COUNT(*) AS n FROM valuations").fetchone()["n"]
         rates = conn.execute("SELECT COUNT(*) AS n FROM fx_rates").fetchone()["n"]
         photos = conn.execute("SELECT COUNT(*) AS n FROM vehicle_photos").fetchone()["n"]
-    return {"status":"ok","app":"FAIR VALUE","version":"0.3.1","database":"connected","catalogue_records":vehicles,"fx_records":rates,"vehicle_photos":photos,"valuations_saved":valuations,"external_apis":False}
+        models = conn.execute("SELECT COUNT(*) AS n FROM catalog_models").fetchone()["n"]
+        generations = conn.execute("SELECT COUNT(*) AS n FROM catalog_generations").fetchone()["n"]
+        engines = conn.execute("SELECT COUNT(*) AS n FROM catalog_engines").fetchone()["n"]
+        model_photos = conn.execute("SELECT COUNT(*) AS n FROM catalog_photos WHERE verified=1").fetchone()["n"]
+    return {"status":"ok","app":"FAIR VALUE","version":"0.3.1","database":"connected","catalogue_records":vehicles,"catalogue_models":models,"catalogue_generations":generations,"catalogue_engines":engines,"catalogue_model_photos":model_photos,"fx_records":rates,"vehicle_photos":photos,"valuations_saved":valuations,"external_apis":False}
 
 
 @app.get("/api/meta")
@@ -122,6 +129,9 @@ def meta():
     with db_session() as conn:
         rates = [dict(r) for r in conn.execute("SELECT currency_code,units_per_usd,as_of,source,status FROM fx_rates ORDER BY currency_code").fetchall()]
         counts = conn.execute("SELECT COUNT(*) AS n FROM vehicles WHERE active=1").fetchone()["n"]
+        model_count = conn.execute("SELECT COUNT(*) AS n FROM catalog_models").fetchone()["n"]
+        generation_count = conn.execute("SELECT COUNT(*) AS n FROM catalog_generations").fetchone()["n"]
+        engine_count = conn.execute("SELECT COUNT(*) AS n FROM catalog_engines").fetchone()["n"]
     currencies = {}
     for c in COUNTRIES:
         currencies.setdefault(c["currency"], {"code":c["currency"],"symbol":c["currency_symbol"],"name":c["currency_name"]})
@@ -130,10 +140,241 @@ def meta():
         "currencies":sorted(currencies.values(), key=lambda x:x["code"]),
         "fx_rates":rates,
         "catalogue_count":counts,
-        "catalogue_coverage":"starter",
+        "catalogue_coverage":"hierarchical_2016_2026" if model_count else "starter",
+        "catalogue_models":model_count,
+        "catalogue_generations":generation_count,
+        "catalogue_engines":engine_count,
         "rates_notice":"Les taux fournis avec la version de démonstration ne sont pas des cotations actuelles. Les mettre à jour via l'administration avant toute décision financière.",
-        "data_notice":"Le catalogue initial est un échantillon de démarrage, pas encore un inventaire exhaustif du parc automobile mondial."
+        "data_notice":"Le catalogue hiérarchique est un référentiel technique. Les prix non vérifiés ne sont jamais utilisés pour calculer une estimation."
     }
+
+
+@app.post("/api/admin/catalog/import-hierarchy")
+async def import_hierarchical_catalog(
+    file: UploadFile = File(...),
+    source_url: str = Form(...),
+    data_license: str = Form(...),
+    source_name: str = Form("vehicle-makes-models / autoevolution"),
+    x_admin_key: str | None = Header(default=None),
+):
+    """Import generation/engine rows from an attributed CSV dataset."""
+    require_admin(x_admin_key)
+    if not source_url.strip() or not data_license.strip():
+        raise HTTPException(status_code=422, detail="La source et la licence sont obligatoires.")
+    if not (file.filename or "").lower().endswith(".csv"):
+        raise HTTPException(status_code=415, detail="Fournissez un fichier CSV.")
+    raw = await file.read(100 * 1024 * 1024 + 1)
+    if len(raw) > 100 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="CSV limité à 100 Mo.")
+    try:
+        decoded = raw.decode("utf-8-sig")
+        try:
+            dialect = csv.Sniffer().sniff(decoded[:8192], delimiters=",;\\t")
+        except csv.Error:
+            dialect = csv.excel
+        reader = csv.DictReader(decoded.splitlines(), dialect=dialect)
+        required = {"make", "model", "generation", "gen_year_start", "gen_year_end", "engine_label"}
+        if not reader.fieldnames or not required.issubset(set(reader.fieldnames)):
+            raise ValueError("Colonnes requises absentes : " + ", ".join(sorted(required)))
+        records = list(reader)
+        if len(records) > 100000:
+            raise ValueError("100 000 lignes maximum par import.")
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"CSV invalide : {exc}")
+
+    now = datetime.now(timezone.utc).isoformat()
+    models_seen, generations_seen, engines_seen, variants_seen = set(), set(), set(), set()
+    skipped = 0
+    def number(row, key):
+        value = (row.get(key) or "").strip()
+        if not value:
+            return None
+        try:
+            return float(value.replace(",", "."))
+        except ValueError:
+            return None
+    def stable_id(*parts):
+        return hashlib.sha256("|".join(str(p or "").strip().casefold() for p in parts).encode("utf-8")).hexdigest()[:24]
+    with db_session() as conn:
+        for row in records:
+            make, model = (row.get("make") or "").strip(), (row.get("model") or "").strip()
+            generation = (row.get("generation") or "").strip()
+            engine_label = (row.get("engine_label") or "").strip()
+            start, end = number(row, "gen_year_start"), number(row, "gen_year_end")
+            # An empty end year means the generation is still current in the source.
+            end = end if end is not None else 2026
+            if not make or not model or not generation or not engine_label or start is None:
+                skipped += 1
+                continue
+            start, end = int(start), int(end)
+            if end < 2016 or start > 2026 or end < start:
+                skipped += 1
+                continue
+            # Exclude clearly non-passenger categories, retain cars/SUVs/vans/pickups.
+            body = (row.get("body_type") or "").strip()
+            if re.search(r"motorcycle|scooter|bus|coach|tractor|heavy truck|semi.?truck", body, re.I):
+                skipped += 1
+                continue
+            model_id = "mdl-" + stable_id(make, model)
+            generation_id = "gen-" + stable_id(make, model, generation)
+            engine_id = "eng-" + stable_id(make, model, generation, engine_label, row.get("fuel_type"), row.get("transmission"), row.get("drivetrain"))
+            models_seen.add(model_id); generations_seen.add(generation_id); engines_seen.add(engine_id)
+            conn.execute("""INSERT OR IGNORE INTO catalog_models
+                (id,make,model,year_start,year_end,source,source_url,data_license,imported_at)
+                VALUES(?,?,?,?,?,?,?,?,?)""",
+                (model_id,make,model,start,end,source_name,source_url,data_license,now))
+            conn.execute("""INSERT OR IGNORE INTO catalog_generations
+                (id,model_id,generation,year_start,year_end,body_type)
+                VALUES(?,?,?,?,?,?)""",
+                (generation_id,model_id,generation,start,end,body or None))
+            conn.execute("UPDATE catalog_models SET year_start=MIN(year_start,?), year_end=MAX(year_end,?) WHERE id=?",
+                         (start,end,model_id))
+            numeric = {key:number(row,key) for key in (
+                "cylinders","displacement_cc","power_hp","torque_nm","zero_to_100_s",
+                "top_speed_kmh","fuel_economy_combined_l100","length_mm","width_mm",
+                "height_mm","wheelbase_mm","curb_weight_kg")}
+            specs = {k:(v if v is not None else row.get(k)) for k,v in numeric.items()}
+            conn.execute("""INSERT OR IGNORE INTO catalog_engines
+                (id,generation_id,engine_label,fuel_type,cylinders,displacement_cc,power_hp,
+                 torque_nm,transmission,drivetrain,zero_to_100_s,top_speed_kmh,
+                 fuel_economy_combined_l100,length_mm,width_mm,height_mm,wheelbase_mm,
+                 curb_weight_kg,raw_specs_json,source,source_url,data_license,imported_at)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (engine_id,generation_id,engine_label,(row.get("fuel_type") or "").strip() or None,
+                 numeric["cylinders"],numeric["displacement_cc"],numeric["power_hp"],numeric["torque_nm"],
+                 (row.get("transmission") or "").strip() or None,(row.get("drivetrain") or "").strip() or None,
+                 numeric["zero_to_100_s"],numeric["top_speed_kmh"],numeric["fuel_economy_combined_l100"],
+                 numeric["length_mm"],numeric["width_mm"],numeric["height_mm"],numeric["wheelbase_mm"],
+                 numeric["curb_weight_kg"],json.dumps(specs,ensure_ascii=False),source_name,source_url,data_license,now))
+            vehicle_id = "vehicle-" + engine_id
+            fuel = (row.get("fuel_type") or "").strip() or None
+            transmission = (row.get("transmission") or "").strip() or None
+            conn.execute("""INSERT OR IGNORE INTO vehicles
+                (id,make,model,generation,trim,year_start,year_end,engine,fuel,transmission,body,
+                 msrp_usd,vehicle_class,image_path,source,active,updated_at,pricing_available,
+                 catalog_engine_id,data_license,source_url)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,0,'mainstream','/static/car-placeholder.svg',?,1,?,0,?,?,?)""",
+                (vehicle_id,make,model,generation,engine_label,start,end,engine_label,fuel,transmission,
+                 body or None,source_name,now,engine_id,data_license,source_url))
+            variants_seen.add(vehicle_id)
+    return {
+        "models_upserted":len(models_seen),"generations_upserted":len(generations_seen),
+        "engines_upserted":len(engines_seen),"catalogue_only_variants":len(variants_seen),
+        "skipped_rows":skipped,"source":source_name,"license":data_license,
+        "notice":"Les variantes importées sans MSRP vérifié sont consultables mais non valorisables."
+    }
+
+
+@app.post("/api/admin/catalog/models/{model_id}/photos")
+async def upload_catalog_model_photo(
+    model_id: str,
+    file: UploadFile = File(...),
+    author: str = Form(""),
+    license_name: str = Form(...),
+    source_url: str = Form(...),
+    attribution: str = Form(...),
+    caption: str = Form(""),
+    rights_confirmed: bool = Form(False),
+    x_admin_key: str | None = Header(default=None),
+):
+    require_admin(x_admin_key)
+    if not rights_confirmed or not all(v.strip() for v in (license_name, source_url, attribution)):
+        raise HTTPException(status_code=422, detail="Confirmez les droits et renseignez licence, source URL et attribution.")
+    allowed = {"image/jpeg":"JPEG","image/png":"PNG","image/webp":"WEBP"}
+    if file.content_type not in allowed:
+        raise HTTPException(status_code=415, detail="Format accepté : JPEG, PNG ou WebP.")
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Image limitée à 8 Mo.")
+    try:
+        with Image.open(BytesIO(content)) as image:
+            if image.format != allowed[file.content_type]:
+                raise ValueError("Type MIME et contenu différents.")
+            image.verify()
+        with Image.open(BytesIO(content)) as image:
+            image.load()
+            if image.width < 120 or image.height < 80 or image.width * image.height > 40_000_000:
+                raise ValueError("Dimensions non autorisées.")
+            if image.mode not in ("RGB","RGBA"):
+                image = image.convert("RGB")
+            output = BytesIO()
+            image.save(output, format="WEBP", quality=88, method=6)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Image invalide : {exc}")
+    with db_session() as conn:
+        if not conn.execute("SELECT 1 FROM catalog_models WHERE id=?", (model_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="Modèle introuvable.")
+    folder = STATIC_DIR / "uploads" / "catalog-gallery"
+    folder.mkdir(parents=True, exist_ok=True)
+    filename = f"{uuid.uuid4().hex}.webp"
+    path = folder / filename
+    path.write_bytes(output.getvalue())
+    photo_id = "CPH-" + uuid.uuid4().hex[:16].upper()
+    try:
+        with db_session() as conn:
+            conn.execute("""INSERT INTO catalog_photos
+                (id,model_id,image_path,caption,author,license,source_url,attribution,verified,created_at)
+                VALUES(?,?,?,?,?,?,?,?,1,?)""",
+                (photo_id,model_id,f"/static/uploads/catalog-gallery/{filename}",caption.strip() or file.filename or "Photo du modèle",author.strip() or None,license_name.strip(),source_url.strip(),attribution.strip(),datetime.now(timezone.utc).isoformat()))
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+    return {"id":photo_id,"model_id":model_id,"image_path":f"/static/uploads/catalog-gallery/{filename}","license":license_name,"source_url":source_url,"attribution":attribution}
+
+
+@app.get("/api/catalog/models/{model_id}/photos")
+def catalog_model_photos(model_id: str):
+    with db_session() as conn:
+        if not conn.execute("SELECT 1 FROM catalog_models WHERE id=?", (model_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="Modèle introuvable.")
+        rows = conn.execute("""SELECT * FROM catalog_photos WHERE model_id=? AND verified=1
+            ORDER BY created_at DESC""", (model_id,)).fetchall()
+    return {"model_id":model_id,"photos":[dict(r) for r in rows]}
+
+
+@app.get("/api/catalog/models")
+def catalog_models(q: str | None = None, brand: str | None = None, limit: int = 100, offset: int = 0):
+    limit = max(1, min(500, limit))
+    offset = max(0, offset)
+    clauses, params = [], []
+    if brand:
+        clauses.append("m.make = ?"); params.append(brand)
+    if q:
+        clauses.append("(m.make LIKE ? OR m.model LIKE ?)"); params.extend([f"%{q}%", f"%{q}%"])
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    with db_session() as conn:
+        rows = conn.execute("""SELECT m.*, COUNT(DISTINCT g.id) AS generation_count,
+            COUNT(DISTINCT e.id) AS engine_count,
+            (SELECT COUNT(*) FROM catalog_photos p WHERE p.model_id=m.id AND p.verified=1) AS photo_count
+            FROM catalog_models m
+            LEFT JOIN catalog_generations g ON g.model_id=m.id
+            LEFT JOIN catalog_engines e ON e.generation_id=g.id""" + where +
+            " GROUP BY m.id ORDER BY m.make COLLATE NOCASE,m.model COLLATE NOCASE LIMIT ? OFFSET ?",
+            params + [limit, offset]).fetchall()
+        total = conn.execute("SELECT COUNT(*) n FROM catalog_models m" + where, params).fetchone()["n"]
+    return {"total": total, "limit": limit, "offset": offset, "items": [dict(r) for r in rows]}
+
+
+@app.get("/api/catalog/models/{model_id}/generations")
+def catalog_model_generations(model_id: str):
+    with db_session() as conn:
+        model = conn.execute("SELECT * FROM catalog_models WHERE id=?", (model_id,)).fetchone()
+        if not model:
+            raise HTTPException(status_code=404, detail="Modèle introuvable.")
+        rows = conn.execute("""SELECT g.*, COUNT(e.id) AS engine_count
+            FROM catalog_generations g LEFT JOIN catalog_engines e ON e.generation_id=g.id
+            WHERE g.model_id=? GROUP BY g.id ORDER BY g.year_start,g.generation""", (model_id,)).fetchall()
+    return {"model": dict(model), "generations": [dict(r) for r in rows]}
+
+
+@app.get("/api/catalog/generations/{generation_id}/engines")
+def catalog_generation_engines(generation_id: str):
+    with db_session() as conn:
+        generation = conn.execute("SELECT * FROM catalog_generations WHERE id=?", (generation_id,)).fetchone()
+        if not generation:
+            raise HTTPException(status_code=404, detail="Génération introuvable.")
+        rows = conn.execute("SELECT * FROM catalog_engines WHERE generation_id=? ORDER BY engine_label", (generation_id,)).fetchall()
+    return {"generation": dict(generation), "engines": [dict(r) for r in rows]}
 
 
 @app.get("/api/brands")
@@ -144,8 +385,9 @@ def brands():
 
 
 @app.get("/api/vehicles")
-def vehicles(brand: str | None = None, q: str | None = None, limit: int = 250):
-    limit = max(1, min(500, limit))
+def vehicles(brand: str | None = None, q: str | None = None, limit: int = 250, offset: int = 0):
+    limit = max(1, min(5000, limit))
+    offset = max(0, offset)
     clauses = ["active=1"]
     params = []
     if brand:
@@ -155,8 +397,8 @@ def vehicles(brand: str | None = None, q: str | None = None, limit: int = 250):
         clauses.append("(make LIKE ? OR model LIKE ? OR generation LIKE ? OR trim LIKE ?)")
         term = f"%{q}%"
         params.extend([term, term, term, term])
-    sql = "SELECT vehicles.*, (SELECT COUNT(*) FROM vehicle_photos p WHERE p.vehicle_id=vehicles.id) AS photo_count FROM vehicles WHERE " + " AND ".join(clauses) + " ORDER BY make COLLATE NOCASE, model COLLATE NOCASE LIMIT ?"
-    params.append(limit)
+    sql = "SELECT vehicles.*, (SELECT COUNT(*) FROM vehicle_photos p WHERE p.vehicle_id=vehicles.id) AS photo_count FROM vehicles WHERE " + " AND ".join(clauses) + " ORDER BY make COLLATE NOCASE, model COLLATE NOCASE LIMIT ? OFFSET ?"
+    params.extend([limit, offset])
     with db_session() as conn:
         rows = conn.execute(sql, params).fetchall()
     return [row_to_vehicle(r) for r in rows]
@@ -503,6 +745,8 @@ def create_valuation(request: ValuationRequest, http_request: Request):
         vehicle = row_to_vehicle(row)
         if not vehicle:
             raise HTTPException(status_code=404, detail="Véhicule non disponible dans le catalogue. Ajoutez-le via FAIR DATA.")
+        if not vehicle.get("pricing_available", float(vehicle.get("msrp_usd") or 0) > 0):
+            raise HTTPException(status_code=422, detail="Cette fiche est technique uniquement : aucun prix de référence vérifié n’est disponible pour cette version.")
         if not (vehicle["year_start"] <= payload["year"] <= vehicle["year_end"]):
             raise HTTPException(status_code=422, detail=f"Année hors de la plage de cette génération ({vehicle['year_start']}–{vehicle['year_end']}).")
         try:
