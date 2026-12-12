@@ -285,6 +285,26 @@ catch(error){toast(error.message,true);}});
 $('importComparables').addEventListener('click',async()=>{try{const parsed=JSON.parse($('comparableJson').value);if(!Array.isArray(parsed))throw new Error('Le JSON doit être un tableau.');const result=await api('/admin/comparables/import',{method:'POST',body:JSON.stringify(parsed)});toast(`${result.imported} comparables importés.`);const status=await api('/admin/status');$('adminValuations').textContent=fmt(status.valuations);$('comparableJson').value='';}catch(error){toast(`Import impossible : ${error.message}`,true);}});
 $('vehicleForm').addEventListener('submit',async(e)=>{e.preventDefault();const data={id:$('vId').value.trim(),make:$('vMake').value.trim(),model:$('vModel').value.trim(),generation:$('vGeneration').value.trim()||null,trim:$('vTrim').value.trim()||null,year_start:Number($('vStart').value),year_end:Number($('vEnd').value),engine:$('vEngine').value.trim()||null,fuel:$('vFuel').value.trim()||null,transmission:$('vTransmission').value.trim()||null,body:null,msrp_usd:Number($('vMsrp').value),vehicle_class:$('vClass').value,image_path:$('vImagePath').value.trim()||'/static/car-placeholder.svg',source:'admin_verified_reference'};try{await api('/admin/vehicles',{method:'POST',body:JSON.stringify(data)});toast('Fiche véhicule enregistrée.');allVehicles=await api('/vehicles?limit=500');const brands=await api('/brands');populateBrands(brands);populateCatalogBrandFilter(brands);$('metricVehicles').textContent=fmt(allVehicles.length);$('adminVehicles').textContent=fmt(allVehicles.length);}
 catch(error){toast(error.message,true);}});
+$('importHierarchyCsv').addEventListener('click',async()=>{
+  const file=$('hierarchyCsvFile').files?.[0];
+  if(!file){toast('Sélectionnez le CSV des motorisations.',true);return;}
+  const body=new FormData();body.append('file',file);
+  body.append('source_url',$('hierarchySourceUrl').value.trim());
+  body.append('data_license',$('hierarchyDataLicense').value.trim());
+  body.append('source_name',$('hierarchySourceName').value.trim());
+  const button=$('importHierarchyCsv'),feedback=$('hierarchyImportFeedback');
+  button.disabled=true;button.textContent='Import du référentiel…';feedback.textContent='Validation et import des lignes 2016–2026 en cours…';
+  try{
+    const result=await api('/admin/catalog/import-hierarchy',{method:'POST',body});
+    feedback.textContent=`${fmt(result.models_upserted)} modèles · ${fmt(result.generations_upserted)} générations · ${fmt(result.engines_upserted)} motorisations importés. ${fmt(result.skipped_rows)} lignes ignorées. Source : ${result.source} · licence : ${result.license}.`;
+    toast('Catalogue hiérarchique importé.');$('hierarchyCsvFile').value='';
+    const [brands,health]=await Promise.all([api('/brands'),api('/health')]);
+    populateBrands(brands);populateCatalogBrandFilter(brands);$('metricVehicles').textContent=fmt(health.catalogue_records);
+    $('adminVehicles').textContent=fmt(health.catalogue_records);$('catalogState').textContent=`${fmt(health.catalogue_records)} fiches techniques / versions`;
+    if(currentView==='catalog')loadCatalog();
+  }catch(error){feedback.textContent=error.message;toast(`Import mondial impossible : ${error.message}`,true);}
+  finally{button.disabled=false;button.textContent='Importer le catalogue mondial →';}
+});
 $('importCatalog').addEventListener('click',async()=>{try{const parsed=JSON.parse($('catalogJson').value);if(!Array.isArray(parsed))throw new Error('Le JSON doit être un tableau.');const result=await api('/admin/catalog/import',{method:'POST',body:JSON.stringify(parsed)});toast(`${result.imported} fiches catalogue importées.`);allVehicles=await api('/vehicles?limit=500');const brands=await api('/brands');populateBrands(brands);populateCatalogBrandFilter(brands);$('metricVehicles').textContent=fmt((await api('/health')).catalogue_records);$('adminVehicles').textContent=$('metricVehicles').textContent;$('catalogJson').value='';}catch(error){toast(`Import catalogue impossible : ${error.message}`,true);}});
 $('exportData').addEventListener('click',async()=>{try{const data=await api('/admin/export');const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='fair-value-data-export.json';a.click();URL.revokeObjectURL(url);toast('Export généré.');}catch(error){toast(error.message,true);}});
 
