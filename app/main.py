@@ -191,7 +191,9 @@ async def import_hierarchical_catalog(
             generation = (row.get("generation") or "").strip()
             engine_label = (row.get("engine_label") or "").strip()
             start, end = number(row, "gen_year_start"), number(row, "gen_year_end")
-            if not make or not model or not generation or not engine_label or start is None or end is None:
+            # An empty end year means the generation is still current in the source.
+            end = end if end is not None else 2026
+            if not make or not model or not generation or not engine_label or start is None:
                 skipped += 1
                 continue
             start, end = int(start), int(end)
@@ -215,6 +217,8 @@ async def import_hierarchical_catalog(
                 (id,model_id,generation,year_start,year_end,body_type)
                 VALUES(?,?,?,?,?,?)""",
                 (generation_id,model_id,generation,start,end,body or None))
+            conn.execute("UPDATE catalog_models SET year_start=MIN(year_start,?), year_end=MAX(year_end,?) WHERE id=?",
+                         (start,end,model_id))
             numeric = {key:number(row,key) for key in (
                 "cylinders","displacement_cc","power_hp","torque_nm","zero_to_100_s",
                 "top_speed_kmh","fuel_economy_combined_l100","length_mm","width_mm",
