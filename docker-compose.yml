@@ -1,0 +1,17 @@
+services:
+  fair-value:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: production
+      FAIR_VALUE_ADMIN_KEY: ${FAIR_VALUE_ADMIN_KEY:?Set FAIR_VALUE_ADMIN_KEY in your environment}
+      FAIR_VALUE_DB: /data/fair_value.sqlite3
+      FAIR_VALUE_PRIVATE_UPLOAD_DIR: /data/private_uploads
+    volumes:
+      - fair_value_data:/data
+      - fair_value_uploads:/app/static/uploads
+    restart: unless-stopped
+volumes:
+  fair_value_data:
+  fair_value_uploads:

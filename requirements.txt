@@ -1,0 +1,8 @@
+fastapi>=0.128,<1.0
+uvicorn[standard]>=0.48,<1.0
+pydantic>=2.13,<3.0
+pycountry>=24.6,<25.0
+Babel>=2.18,<3.0
+Pillow>=12.0,<13.0
+reportlab>=4.4,<5.0
+python-multipart>=0.0.20,<1.0

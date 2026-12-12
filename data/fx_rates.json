@@ -1,0 +1,16 @@
+{
+  "as_of": "2025-01-01",
+  "status": "DEMO",
+  "notice": "Taux indicatifs de démonstration uniquement. Ils ne sont pas des cotations à jour. Importer un jeu de taux vérifié avant toute utilisation commerciale.",
+  "rates": {
+    "USD": 1.0, "EUR": 0.92, "GBP": 0.78, "CHF": 0.90, "CAD": 1.44, "AUD": 1.61,
+    "JPY": 157.0, "CNY": 7.30, "AED": 3.6725, "SAR": 3.75, "DZD": 134.0, "MAD": 10.0,
+    "TND": 3.15, "EGP": 50.0, "TRY": 35.0, "INR": 83.0, "BRL": 5.80, "KRW": 1380.0,
+    "PLN": 4.05, "SEK": 10.6, "NOK": 10.8, "DKK": 6.87, "CZK": 23.2, "HUF": 360.0,
+    "RON": 4.58, "ZAR": 18.5, "MXN": 17.2, "SGD": 1.35, "HKD": 7.80, "NZD": 1.78,
+    "QAR": 3.64, "KWD": 0.307, "BHD": 0.376, "OMR": 0.385, "IDR": 16200.0, "MYR": 4.45,
+    "THB": 34.0, "PHP": 57.0, "VND": 25000.0, "PKR": 280.0, "NGN": 1550.0, "KES": 130.0,
+    "GHS": 15.0, "ARS": 1030.0, "CLP": 980.0, "COP": 4100.0, "PEN": 3.75, "UAH": 42.0,
+    "RUB": 100.0, "ISK": 140.0, "BGN": 1.80, "HRK": 6.93
+  }
+}

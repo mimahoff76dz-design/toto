@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0d1822" />
+  <meta name="description" content="FAIR VALUE — moteur indépendant de valorisation automobile, estimation explicable et inspection véhicule." />
+  <title>FAIR VALUE — Automotive Intelligence</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/static/manifest.webmanifest" />
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#dashboard" aria-label="FAIR VALUE accueil">
+        <span class="brand-mark">FV</span>
+        <span class="brand-copy"><strong>FAIR VALUE</strong><small>AUTOMOTIVE INTELLIGENCE</small></span>
+      </a>
+      <div class="sidebar-label">WORKSPACE</div>
+      <nav class="side-nav" aria-label="Navigation principale">
+        <button class="nav-link active" data-view="dashboard"><span class="nav-icon">◫</span> Vue d'ensemble</button>
+        <button class="nav-link" data-view="estimate"><span class="nav-icon">⌕</span> Nouvelle estimation</button>
+        <button class="nav-link" data-view="history"><span class="nav-icon">◷</span> Historique</button>
+        <button class="nav-link" data-view="catalog"><span class="nav-icon">▦</span> Catalogue mondial</button>
+      </nav>
+      <div class="sidebar-label sidebar-label-spaced">INTELLIGENCE</div>
+      <nav class="side-nav">
+        <button class="nav-link" data-view="method"><span class="nav-icon">⌘</span> Méthodologie</button>
+        <button class="nav-link" data-view="admin"><span class="nav-icon">⚙</span> FAIR DATA / Admin</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="offline-card"><span class="status-dot"></span><div><strong>Mode indépendant</strong><small>Aucune API externe utilisée</small></div></div>
+        <div class="sidebar-footer">FAIR VALUE <span>v0.3.1 · PREPRODUCTION</span></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" aria-label="Ouvrir le menu">☰</button>
+        <div class="breadcrumb"><span>FAIR VALUE</span><b>/</b><strong id="breadcrumbCurrent">Vue d'ensemble</strong></div>
+        <div class="topbar-right"><span class="live-indicator"><i></i> ENGINE ONLINE</span><span class="topbar-date" id="todayDate"></span><div class="avatar">FV</div></div>
+      </header>
+
+      <div class="content-wrap">
+        <section class="view active" id="dashboardView">
+          <div class="hero-panel">
+            <div class="hero-grid"></div>
+            <div class="hero-content">
+              <div class="eyebrow"><span></span> GLOBAL AUTOMOTIVE VALUATION</div>
+              <h1>Every car has a value.<br/><em>Know what it's really worth.</em></h1>
+              <p>Un moteur indépendant pour estimer, comprendre et comparer la valeur d'un véhicule à travers les marchés du monde.</p>
+              <div class="hero-actions"><button class="btn btn-primary" data-go="estimate">Évaluer un véhicule <span>↗</span></button><button class="btn btn-ghost" data-go="method">Découvrir le moteur</button></div>
+            </div>
+            <div class="hero-orbit"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit-core"><span>FV</span><small>VALUATION<br/>ENGINE</small></div><div class="orbit-node node-one">MARKET</div><div class="orbit-node node-two">CONDITION</div><div class="orbit-node node-three">DATA</div></div>
+            <div class="hero-foot"><span>INDEPENDENT VALUATION TECHNOLOGY</span><span>01 / GLOBAL PLATFORM</span></div>
+          </div>
+
+          <div class="section-head"><div><div class="eyebrow muted-eyebrow">PLATFORM OVERVIEW</div><h2>Votre centre de valorisation</h2><p>Un environnement de travail construit autour de la donnée automobile.</p></div><button class="text-action" data-go="estimate">Nouvelle estimation <span>→</span></button></div>
+          <div class="metric-grid">
+            <article class="metric-card"><div class="metric-top"><span>Catalogue véhicule</span><span class="metric-icon">▦</span></div><strong id="metricVehicles">—</strong><small>Fiches de démarrage intégrées</small><div class="metric-line"><span style="width:34%"></span></div></article>
+            <article class="metric-card"><div class="metric-top"><span>Pays référencés</span><span class="metric-icon">◎</span></div><strong id="metricCountries">—</strong><small>Territoires ISO disponibles</small><div class="metric-line"><span style="width:100%"></span></div></article>
+            <article class="metric-card"><div class="metric-top"><span>Devises avec taux</span><span class="metric-icon">¤</span></div><strong id="metricRates">—</strong><small>Références de conversion stockées</small><div class="metric-line"><span style="width:45%"></span></div></article>
+            <article class="metric-card"><div class="metric-top"><span>Estimations créées</span><span class="metric-icon">⌁</span></div><strong id="metricValuations">—</strong><small>Historique local FAIR VALUE</small><div class="metric-line"><span style="width:18%"></span></div></article>
+          </div>
+
+          <div class="dashboard-columns">
+            <article class="surface-card quick-card">
+              <div class="card-heading"><div><div class="eyebrow muted-eyebrow">QUICK ACCESS</div><h3>Démarrer une estimation</h3></div><span class="card-index">01</span></div>
+              <p>Identifiez le véhicule, décrivez son état, puis obtenez une valeur explicable avec une fourchette d'estimation.</p>
+              <div class="quick-steps"><div><span>1</span><b>Identifier</b><small>Modèle & marché</small></div><i></i><div><span>2</span><b>Inspecter</b><small>État & historique</small></div><i></i><div><span>3</span><b>Valoriser</b><small>Fair Price</small></div></div>
+              <button class="btn btn-primary full-btn" data-go="estimate">Commencer <span>→</span></button>
+            </article>
+            <article class="surface-card status-card">
+              <div class="card-heading"><div><div class="eyebrow muted-eyebrow">ENGINE STATUS</div><h3>État des référentiels</h3></div><span class="status-pill"><i></i> Operational</span></div>
+              <div class="status-row"><span>Catalogue automobile</span><b id="catalogState">Chargement…</b></div>
+              <div class="status-row"><span>Référentiel pays / devises</span><b class="ok-state">Disponible</b></div>
+              <div class="status-row"><span>Conversion monétaire</span><b id="fxState">À contrôler</b></div>
+              <div class="status-row"><span>Services externes</span><b class="ok-state">Aucun</b></div>
+              <div class="notice-inline"><span>!</span><p>Les valeurs automobiles et taux de change initiaux sont des références de démonstration. Ils doivent être validés avant un usage commercial.</p></div>
+            </article>
+          </div>
+          <div class="surface-card recent-card"><div class="card-heading"><div><div class="eyebrow muted-eyebrow">RECENT ACTIVITY</div><h3>Dernières estimations</h3></div><button class="text-action" data-go="history">Tout voir →</button></div><div id="dashboardRecent" class="empty-state compact-empty"><span>◷</span><b>Aucune estimation pour le moment</b><small>Vos évaluations apparaîtront ici.</small></div></div>
+        </section>
+
+        <section class="view" id="estimateView">
+          <div class="page-intro"><div class="eyebrow muted-eyebrow">FAIR VALUE ENGINE / NEW SESSION</div><h1>Évaluer un véhicule</h1><p>Décrivez le véhicule et son état. Le moteur explique chaque ajustement et signale les données manquantes.</p><div class="intro-tags"><span>01 · Identification</span><span>02 · Inspection</span><span>03 · Valorisation</span></div></div>
+          <div class="estimator-layout">
+            <div class="form-column">
+              <form id="valuationForm" class="surface-card valuation-form">
+                <div class="form-section-title"><span class="section-number">01</span><div><h3>Identification du véhicule</h3><p>Choisissez le marché local et la fiche la plus proche.</p></div></div>
+                <div class="form-grid two-col">
+                  <label class="field"><span>Pays du véhicule <b>*</b></span><select id="countryCode" required><option value="DZ">Chargement des pays…</option></select><small>Détermine la devise de sortie.</small></label>
+                  <label class="field"><span>Constructeur <b>*</b></span><select id="brandSelect" required><option value="">Choisir une marque</option></select></label>
+                  <label class="field span-2"><span>Modèle / version <b>*</b></span><select id="vehicleSelect" required disabled><option value="">Sélectionnez d'abord un constructeur</option></select><small id="vehicleHelp">Le catalogue initial est extensible, mais ne contient pas encore tous les modèles mondiaux.</small></label>
+                  <label class="field"><span>Année modèle <b>*</b></span><input id="year" type="number" min="1900" max="2100" placeholder="2022" required /></label>
+                  <label class="field"><span>Kilométrage <b>*</b></span><div class="input-combo"><input id="mileage" type="number" min="0" max="2000000" placeholder="45 000" required /><select id="mileageUnit"><option value="km">km</option><option value="mi">mi</option></select></div></label>
+                  <label class="field"><span>Carburant</span><input id="fuel" type="text" placeholder="Selon la fiche sélectionnée" /></label>
+                  <label class="field"><span>Transmission</span><input id="transmission" type="text" placeholder="Selon la fiche sélectionnée" /></label>
+                </div>
+                <div class="vehicle-preview" id="vehiclePreview"><img src="/static/car-placeholder.svg" alt="Illustration générique de véhicule" id="vehicleImage"/><div class="vehicle-preview-copy"><span>VEHICLE IDENTIFICATION</span><strong id="previewName">Aucun véhicule sélectionné</strong><small id="previewSpecs">Sélectionnez un véhicule du catalogue pour afficher sa fiche.</small><small class="image-caption">Visuel illustratif · photo réelle à ajouter dans FAIR DATA</small></div><span class="preview-check">✓</span></div>
+                <section class="vehicle-gallery hidden" id="vehicleGallery" aria-live="polite">
+                  <div class="gallery-heading"><div><span class="eyebrow muted-eyebrow">FAIR DATA / PHOTO ARCHIVE</span><h4>Galerie de ce véhicule</h4><p id="galleryIntro">Photos associées à la génération et à la version sélectionnées.</p></div><span class="gallery-count" id="galleryCount">0 photo</span></div>
+                  <div class="gallery-filters" id="galleryFilters">
+                    <button type="button" class="gallery-filter active" data-gallery-filter="all">Toutes</button>
+                    <button type="button" class="gallery-filter" data-gallery-filter="exterior">Extérieur</button>
+                    <button type="button" class="gallery-filter" data-gallery-filter="interior">Intérieur</button>
+                    <button type="button" class="gallery-filter" data-gallery-filter="detail">Détails</button>
+                    <button type="button" class="gallery-filter" data-gallery-filter="press">Presse</button>
+                  </div>
+                  <div class="vehicle-gallery-grid" id="vehicleGalleryGrid"><div class="gallery-empty">Sélectionnez un véhicule pour charger sa galerie.</div></div>
+                </section>
+
+                <div class="form-divider"></div>
+                <div class="form-section-title"><span class="section-number">02</span><div><h3>Inspection & état général</h3><p>Déclarez les défauts connus. Les impacts seront détaillés dans le rapport.</p></div></div>
+                <div class="inspection-block"><div class="inspection-heading"><span class="inspection-icon">◈</span><div><b>Accidents & structure</b><small>Historique et interventions majeures</small></div></div>
+                  <div class="form-grid two-col compact-grid">
+                    <label class="field"><span>Accident connu ?</span><select id="accident"><option value="false">Aucun accident déclaré</option><option value="true">Oui, accident déclaré</option></select></label>
+                    <label class="field"><span>Gravité</span><select id="accidentSeverity"><option value="none">Aucun</option><option value="minor">Léger</option><option value="moderate">Modéré</option><option value="severe">Grave</option></select></label>
+                  </div>
+                  <div class="check-grid"><label class="check-option"><input type="checkbox" id="structuralDamage"/><span>Châssis / structure touché(e)</span></label><label class="check-option"><input type="checkbox" id="airbagsDeployed"/><span>Airbags déclenchés</span></label><label class="check-option"><input type="checkbox" id="repaired"/><span>Véhicule réparé après accident</span></label></div>
+                </div>
+                <div class="inspection-block"><div class="inspection-heading"><span class="inspection-icon">◇</span><div><b>Carrosserie & peinture</b><small>Aspect extérieur et qualité de réparation</small></div></div>
+                  <div class="form-grid two-col compact-grid">
+                    <label class="field"><span>Rayures</span><select id="scratches"><option value="none">Aucune</option><option value="light">Légères</option><option value="moderate">Modérées</option><option value="heavy">Importantes</option></select></label>
+                    <label class="field"><span>Bosses / enfoncements</span><select id="dents"><option value="none">Aucun</option><option value="light">Légers</option><option value="moderate">Modérés</option><option value="heavy">Importants</option></select></label>
+                    <label class="field"><span>Corrosion / rouille</span><select id="rust"><option value="none">Aucune</option><option value="surface">Superficielle</option><option value="structural">Structurelle</option></select></label>
+                    <label class="field"><span>Nombre de panneaux repeints</span><input id="repaintedPanels" type="number" min="0" max="20" value="0" /></label>
+                  </div>
+                  <div class="check-grid"><label class="check-option"><input type="checkbox" id="fullRepaint"/><span>Peinture complète</span></label></div>
+                </div>
+                <div class="inspection-block"><div class="inspection-heading"><span class="inspection-icon">⌁</span><div><b>Défauts mécaniques</b><small>Sélectionnez chaque anomalie à prendre en compte</small></div></div>
+                  <div class="check-grid mechanics-grid">
+                    <label class="check-option"><input type="checkbox" value="engine" class="mechanical-issue"/><span>Moteur</span></label>
+                    <label class="check-option"><input type="checkbox" value="gearbox" class="mechanical-issue"/><span>Boîte de vitesses</span></label>
+                    <label class="check-option"><input type="checkbox" value="clutch" class="mechanical-issue"/><span>Embrayage</span></label>
+                    <label class="check-option"><input type="checkbox" value="suspension" class="mechanical-issue"/><span>Suspension</span></label>
+                    <label class="check-option"><input type="checkbox" value="brakes" class="mechanical-issue"/><span>Freinage</span></label>
+                    <label class="check-option"><input type="checkbox" value="electronics" class="mechanical-issue"/><span>Électronique</span></label>
+                    <label class="check-option"><input type="checkbox" value="oil_leak" class="mechanical-issue"/><span>Fuite d'huile</span></label>
+                    <label class="check-option"><input type="checkbox" value="battery" class="mechanical-issue"/><span>Batterie</span></label>
+                    <label class="check-option"><input type="checkbox" value="air_conditioning" class="mechanical-issue"/><span>Climatisation</span></label>
+                    <label class="check-option"><input type="checkbox" value="cooling" class="mechanical-issue"/><span>Refroidissement</span></label>
+                    <label class="check-option"><input type="checkbox" value="turbo" class="mechanical-issue"/><span>Turbo</span></label>
+                    <label class="check-option"><input type="checkbox" value="ev_battery" class="mechanical-issue"/><span>Batterie haute tension EV</span></label>
+                  </div>
+                </div>
+                <div class="inspection-block"><div class="inspection-heading"><span class="inspection-icon">⌂</span><div><b>Habitacle, entretien & provenance</b><small>Informations qui influencent la valeur résiduelle</small></div></div>
+                  <div class="form-grid two-col compact-grid">
+                    <label class="field"><span>État intérieur</span><select id="interiorCondition"><option value="excellent">Excellent</option><option value="good" selected>Bon</option><option value="average">Moyen</option><option value="poor">Mauvais</option></select></label>
+                    <label class="field"><span>Historique d'entretien</span><select id="maintenanceHistory"><option value="complete">Complet et documenté</option><option value="partial" selected>Partiel</option><option value="unknown">Inconnu / absent</option></select></label>
+                    <label class="field"><span>Nombre de propriétaires</span><input id="ownersCount" type="number" min="1" max="50" value="2"/></label>
+                    <label class="field"><span>Provenance</span><select id="importStatus"><option value="local">Marché local</option><option value="imported">Importé</option><option value="unknown" selected>Inconnue</option></select></label>
+                  </div>
+                </div>
+                <div class="inspection-block"><div class="inspection-heading"><span class="inspection-icon">✧</span><div><b>Options & équipements</b><small>Conservez les équipements présents sur le véhicule.</small></div></div>
+                  <div class="check-grid mechanics-grid">
+                    <label class="check-option"><input type="checkbox" value="Toit panoramique" class="vehicle-option"/><span>Toit panoramique</span></label>
+                    <label class="check-option"><input type="checkbox" value="Sellerie cuir" class="vehicle-option"/><span>Sellerie cuir</span></label>
+                    <label class="check-option"><input type="checkbox" value="Caméras 360°" class="vehicle-option"/><span>Caméras 360°</span></label>
+                    <label class="check-option"><input type="checkbox" value="Régulateur adaptatif" class="vehicle-option"/><span>Régulateur adaptatif</span></label>
+                    <label class="check-option"><input type="checkbox" value="Sièges chauffants" class="vehicle-option"/><span>Sièges chauffants</span></label>
+                    <label class="check-option"><input type="checkbox" value="Audio premium" class="vehicle-option"/><span>Audio premium</span></label>
+                    <label class="check-option"><input type="checkbox" value="Phares adaptatifs" class="vehicle-option"/><span>Phares adaptatifs</span></label>
+                    <label class="check-option"><input type="checkbox" value="Pack sport" class="vehicle-option"/><span>Pack sport</span></label>
+                  </div>
+                </div>
+                <div class="inspection-block"><div class="inspection-heading"><span class="inspection-icon">▧</span><div><b>Documents & photos</b><small>Ajoutez des éléments pour documenter l'évaluation.</small></div></div>
+                  <label class="upload-zone" for="photoFiles"><span class="upload-symbol">＋</span><span><b>Ajouter des photos</b><small>JPEG, PNG ou WebP · 8 Mo maximum par image · 10 photos</small></span><input id="photoFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple /></label><div class="photo-previews" id="photoPreviews"></div>
+                  <label class="field"><span>Notes complémentaires</span><textarea id="notes" rows="3" maxlength="1000" placeholder="Historique, options particulières, défauts supplémentaires…"></textarea></label>
+                </div>
+                <div class="form-footer"><div class="form-disclaimer"><span>i</span><small>Estimation indicative. Une expertise physique et des données de marché vérifiées restent nécessaires.</small></div><button class="btn btn-primary calculate-btn" type="submit" id="calculateButton">Calculer le FAIR PRICE <span>→</span></button></div>
+              </form>
+            </div>
+
+            <aside class="result-column">
+              <div class="surface-card result-panel" id="resultPanel">
+                <div class="result-panel-top"><div><div class="eyebrow muted-eyebrow">VALUATION OUTPUT</div><h3>Fair Price</h3></div><span class="result-lock">FV</span></div>
+                <div class="result-empty" id="resultEmpty"><div class="empty-orb"><span>FV</span><i></i></div><b>Votre estimation apparaîtra ici</b><p>Complétez les informations du véhicule et lancez le moteur de valorisation.</p><div class="result-empty-line"></div><small>EXPLAINABLE · TRACEABLE · INDEPENDENT</small></div>
+                <div class="result-content hidden" id="resultContent">
+                  <div class="result-label" id="resultLabel">PRIX INDICATIF</div><div class="result-market-status" id="resultMarketStatus">Données de marché insuffisantes</div><div class="result-price" id="resultPrice">—</div><div class="result-usd" id="resultUsd">—</div><div class="result-range"><div><small>FOURCHETTE BASSE</small><b id="resultLow">—</b></div><span>—</span><div><small>FOURCHETTE HAUTE</small><b id="resultHigh">—</b></div></div>
+                  <div class="confidence-box"><div class="confidence-head"><span>Indice de confiance des données</span><b id="confidenceScore">—</b></div><div class="confidence-track"><span id="confidenceBar"></span></div><small id="confidenceLabel">—</small></div>
+                  <div class="result-section"><div class="result-section-head"><b>Décomposition</b><span>USD</span></div><div id="breakdownRows"></div></div>
+                  <div class="result-section"><div class="result-section-head"><b>Coûts de réparation estimés</b><span id="repairTotal">—</span></div><div id="repairRows"></div></div>
+                  <div class="result-warnings" id="resultWarnings"></div>
+                  <a class="btn btn-primary full-btn report-btn" id="pdfLink" href="#" target="_blank">Télécharger le rapport PDF <span>↓</span></a>
+                  <button class="btn btn-outline full-btn" id="newEstimateBtn">Nouvelle estimation</button>
+                  <div class="result-id" id="resultId"></div>
+                </div>
+              </div>
+              <div class="surface-card methodology-mini"><div class="mini-icon">⌘</div><b>Une estimation explicable</b><p>Chaque ajustement est documenté. Le score de confiance mesure la qualité des données disponibles, pas une garantie d'exactitude.</p><button class="text-action" data-go="method">Comprendre la méthode →</button></div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view" id="historyView">
+          <div class="page-intro"><div class="eyebrow muted-eyebrow">VALUATION ARCHIVE</div><h1>Historique des estimations</h1><p>Retrouvez vos rapports et comparez les évaluations créées sur cette installation.</p></div>
+          <div class="surface-card table-card"><div class="card-heading"><div><h3>Sessions enregistrées</h3><p>Les données sont stockées dans la base locale FAIR VALUE.</p></div><button class="btn btn-outline btn-small" id="refreshHistory">↻ Actualiser</button></div><div id="historyTable" class="empty-state"><span>◷</span><b>Aucune donnée</b><small>Lancez votre première estimation pour commencer l'historique.</small></div></div>
+        </section>
+
+        <section class="view" id="catalogView">
+          <div class="page-intro"><div class="eyebrow muted-eyebrow">FAIR DATA / VEHICLE KNOWLEDGE BASE</div><h1>Catalogue automobile</h1><p>Un catalogue structuré et extensible. La couverture actuelle est un socle de démarrage, pas encore une base exhaustive mondiale.</p></div>
+          <div class="catalog-toolbar surface-card"><div class="search-field"><span>⌕</span><input id="catalogSearch" placeholder="Rechercher une marque, un modèle, une génération…"/></div><select id="catalogBrandFilter"><option value="">Toutes les marques</option></select><div class="catalog-count" id="catalogCount">— fiches</div></div>
+          <div id="catalogGrid" class="catalog-grid"></div>
+        </section>
+
+        <section class="view" id="methodView">
+          <div class="page-intro"><div class="eyebrow muted-eyebrow">FAIR VALUE CORE / METHODOLOGY</div><h1>Comprendre le moteur</h1><p>Une valorisation transparente repose sur des données identifiées, des hypothèses explicites et une incertitude assumée.</p></div>
+          <div class="method-hero surface-card"><div><div class="eyebrow muted-eyebrow">VALUATION FRAMEWORK</div><h2>Du véhicule à une valeur argumentée.</h2><p>FAIR VALUE combine une référence de prix, une dépréciation paramétrée, un ajustement kilométrique, des facteurs de marché provisoires et l'état déclaré du véhicule.</p></div><div class="method-equation"><span>REFERENCE</span><b>×</b><span>AGE / MILEAGE</span><b>×</b><span>MARKET</span><b>+</b><span>CONDITION</span><i>=</i><strong>FAIR PRICE</strong></div></div>
+          <div class="method-grid"><article class="surface-card"><span class="method-num">01</span><h3>Référence véhicule</h3><p>MSRP de référence par modèle, génération, version et segment. Les fiches du jeu initial sont marquées comme données de démarrage et doivent être validées.</p></article><article class="surface-card"><span class="method-num">02</span><h3>Dépréciation</h3><p>Courbes par segment avec rythme plus rapide les premières années, puis ralentissement. Les courbes sont des paramètres provisoires, pas des statistiques observées.</p></article><article class="surface-card"><span class="method-num">03</span><h3>État & réparations</h3><p>Défauts esthétiques, accident, structure, airbags, historique d'entretien et coûts de réparation estimatifs modifient la valeur centrale et sa fourchette.</p></article><article class="surface-card"><span class="method-num">04</span><h3>Marché & devise</h3><p>Facteurs pays provisoires et table FX versionnée. Les taux doivent porter une date, une source et un statut de validation.</p></article></div>
+          <div class="surface-card important-card"><div class="important-symbol">!</div><div><h3>Ce que cette version ne prétend pas faire</h3><p>Elle ne dispose pas encore d'un historique mondial de transactions, de prix d'annonces comparables, d'un modèle photographique de détection ou de règles fiscales exhaustives. Elle ne peut donc pas garantir un prix « super exact » dans tous les pays. Le score de confiance représente la complétude des données, pas une précision statistiquement prouvée.</p></div></div>
+          <div class="surface-card"><div class="card-heading"><div><div class="eyebrow muted-eyebrow">DATA QUALITY ROADMAP</div><h3>Les données à renforcer pour gagner en précision</h3></div></div><div class="roadmap-list"><div><span>01</span><b>Comparables de transactions réelles</b><small>Ventes vérifiées, pays, date, version et état.</small></div><div><span>02</span><b>Historique des valeurs</b><small>Prix par pays, génération, kilométrage et date.</small></div><div><span>03</span><b>Coûts de réparation locaux</b><small>Pièces, main-d'œuvre et taxes par pays.</small></div><div><span>04</span><b>Validation et backtesting</b><small>Comparer les estimations à des transactions réelles et mesurer MAE / MAPE.</small></div></div></div>
+        </section>
+
+        <section class="view" id="adminView">
+          <div class="page-intro"><div class="eyebrow muted-eyebrow">FAIR DATA / CONTROL CENTER</div><h1>Administration des données</h1><p>Maintenez les taux de change, les fiches véhicules et la qualité des référentiels.</p></div>
+          <div class="admin-lock surface-card"><div class="admin-lock-icon">⌑</div><div class="admin-lock-copy"><b>Accès administrateur</b><small>La clé est stockée uniquement dans cette session de navigateur et envoyée dans l'en-tête des requêtes d'administration.</small></div><div class="admin-key-input"><input type="password" id="adminKey" placeholder="Clé FAIR_VALUE_ADMIN_KEY" autocomplete="current-password"/><button class="btn btn-primary btn-small" id="adminLogin">Déverrouiller</button></div><p class="admin-feedback" id="adminFeedback">La clé d'administration doit être définie côté serveur dans FAIR_VALUE_ADMIN_KEY. Elle n'est jamais fournie par défaut.</p></div>
+          <div id="adminWorkspace" class="hidden">
+            <div class="metric-grid admin-metrics"><article class="metric-card"><div class="metric-top"><span>Fiches véhicules</span><span class="metric-icon">▦</span></div><strong id="adminVehicles">—</strong></article><article class="metric-card"><div class="metric-top"><span>Pays</span><span class="metric-icon">◎</span></div><strong id="adminCountries">—</strong></article><article class="metric-card"><div class="metric-top"><span>Taux FX</span><span class="metric-icon">¤</span></div><strong id="adminRates">—</strong></article><article class="metric-card"><div class="metric-top"><span>Estimations</span><span class="metric-icon">⌁</span></div><strong id="adminValuations">—</strong></article></div>
+            <div class="admin-grid"><form class="surface-card admin-form" id="fxForm"><div class="card-heading"><div><div class="eyebrow muted-eyebrow">FX MANAGEMENT</div><h3>Ajouter / actualiser un taux</h3></div></div><label class="field"><span>Code devise (ISO 4217)</span><input id="fxCurrency" maxlength="3" placeholder="DZD" required/></label><label class="field"><span>Unités de devise pour 1 USD</span><input id="fxRate" type="number" step="any" min="0.000001" placeholder="134.00" required/></label><label class="field"><span>Date de référence</span><input id="fxDate" type="date" required/></label><label class="field"><span>Source / référence</span><input id="fxSource" placeholder="Source vérifiée / fichier interne" required/></label><label class="field"><span>Statut</span><select id="fxStatus"><option value="VERIFIED">Vérifié</option><option value="INDICATIVE">Indicatif</option><option value="DEMO">Démonstration</option></select></label><button class="btn btn-primary full-btn" type="submit">Enregistrer le taux →</button><small class="helper-text">Le taux doit exprimer le nombre d'unités de la devise cible pour 1 USD.</small></form>
+            <form class="surface-card admin-form" id="vehicleForm"><div class="card-heading"><div><div class="eyebrow muted-eyebrow">CATALOGUE MANAGEMENT</div><h3>Ajouter une fiche véhicule</h3></div></div><div class="form-grid two-col compact-grid"><label class="field"><span>ID unique</span><input id="vId" required placeholder="bmw-3-g20-320i"/></label><label class="field"><span>Constructeur</span><input id="vMake" required placeholder="BMW"/></label><label class="field"><span>Modèle</span><input id="vModel" required placeholder="Série 3"/></label><label class="field"><span>Génération</span><input id="vGeneration" placeholder="G20"/></label><label class="field"><span>Version</span><input id="vTrim" placeholder="320i M Sport"/></label><label class="field"><span>Prix neuf de référence USD</span><input id="vMsrp" type="number" min="101" required placeholder="45000"/></label><label class="field"><span>Année début</span><input id="vStart" type="number" min="1900" required value="2020"/></label><label class="field"><span>Année fin</span><input id="vEnd" type="number" min="1900" required value="2026"/></label><label class="field"><span>Motorisation</span><input id="vEngine" placeholder="2.0L Turbo"/></label><label class="field"><span>Carburant</span><input id="vFuel" placeholder="Essence"/></label><label class="field"><span>Transmission</span><input id="vTransmission" placeholder="Automatique"/></label><label class="field"><span>Chemin / URL locale de la photo</span><input id="vImagePath" placeholder="/static/uploads/photo.jpg" value="/static/car-placeholder.svg"/></label><small class="helper-text span-2">Ajoutez les photos après avoir créé la fiche, dans « Bibliothèque photos par modèle », pour conserver les droits et les vues exactes.</small><label class="field"><span>Segment moteur</span><select id="vClass"><option value="mainstream">Mainstream</option><option value="premium">Premium</option><option value="luxury">Luxury</option><option value="sports">Sports</option><option value="performance">Performance</option><option value="exotic">Exotic</option><option value="utility">Utility</option><option value="electric_mainstream">Electric mainstream</option><option value="electric_premium">Electric premium</option><option value="collector_exotic">Collector exotic</option></select></label></div><button class="btn btn-primary full-btn" type="submit">Enregistrer la fiche →</button></form></div>
+            <section class="surface-card photo-admin-card">
+              <div class="card-heading"><div><div class="eyebrow muted-eyebrow">FAIR DATA / VEHICLE IMAGE LIBRARY</div><h3>Bibliothèque photos par modèle</h3><p>Ajoutez plusieurs vues à la génération/version exacte. Toutes les images seront hébergées localement par FAIR VALUE.</p></div><span class="gallery-count" id="adminGalleryCount">0 photo</span></div>
+              <div class="form-grid two-col compact-grid">
+                <label class="field span-2"><span>Rechercher le véhicule</span><input id="photoVehicleSearch" type="search" placeholder="BMW Série 3 G20 330i, Porsche 911 992…" autocomplete="off"/><select id="photoVehicleSelect"><option value="">Choisir le véhicule</option></select></label>
+                <label class="field"><span>Type de vue</span><select id="photoViewType"><option value="exterior">Extérieur</option><option value="interior">Intérieur</option><option value="detail">Détails / équipements</option><option value="press">Photos presse</option><option value="other">Autre</option></select></label>
+                <label class="field"><span>Légende commune (facultatif)</span><input id="photoCaption" placeholder="Ex. Vue avant trois-quarts"/></label>
+                <label class="field span-2"><span>Source / référence de licence</span><input id="photoSourceNote" placeholder="Ex. Photographe propriétaire, licence CC BY…" required/></label>
+                <label class="field span-2"><span>Photos à importer (jusqu'à 40, 8 Mo chacune)</span><input id="galleryPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple/></label>
+                <label class="check-option span-2 rights-confirmation"><input type="checkbox" id="photoRightsConfirmed"/><span>Je confirme que FAIR VALUE est autorisé à stocker, reproduire et afficher ces images.</span></label>
+              </div>
+              <div class="form-footer"><small class="helper-text">Les images seront converties en WebP, nettoyées de leurs métadonnées EXIF et rangées dans la galerie du modèle choisi.</small><button class="btn btn-primary" id="uploadVehicleGallery" type="button">Importer les photos →</button></div>
+              <div id="photoAdminGalleryList" class="photo-admin-list"><div class="gallery-empty">Choisissez un véhicule pour gérer sa bibliothèque d'images.</div></div>
+            </section>
+            <div class="surface-card comparable-import-card"><div class="card-heading"><div><div class="eyebrow muted-eyebrow">FAIR DATA / CATALOG BULK IMPORT</div><h3>Importer un catalogue de véhicules</h3><p>Ajoutez plusieurs centaines de fiches par lot sans modifier le code de l'application.</p></div></div><label class="field"><span>Fiches véhicules (JSON array)</span><textarea id="catalogJson" rows="7" spellcheck="false" placeholder='[{"id":"brand-model-gen-trim","make":"Brand","model":"Model","generation":"Gen 1","trim":"Premium","year_start":2022,"year_end":2026,"engine":"2.0 Turbo","fuel":"Essence","transmission":"Automatique","body":"Berline","msrp_usd":45000,"vehicle_class":"mainstream","image_path":"/static/car-placeholder.svg","source":"licensed_reference_dataset"}]'></textarea></label><div class="form-footer"><small class="helper-text">Lot limité à 1 000 lignes. Chaque prix de référence doit provenir d'une source documentée ou d'un jeu de données sous licence.</small><button class="btn btn-primary" id="importCatalog">Importer le catalogue →</button></div></div>
+            <div class="surface-card comparable-import-card"><div class="card-heading"><div><div class="eyebrow muted-eyebrow">FAIR DATA / PHOTO LIBRARY BULK IMPORT</div><h3>Importer des galeries par archive ZIP</h3><p>Un lot peut contenir plusieurs milliers de photos, classées par ID de véhicule et type de vue.</p></div></div><label class="field"><span>Archive ZIP (vehicle_id/exterior/photo.jpg)</span><input id="photoZipFile" type="file" accept=".zip,application/zip"/></label><label class="field"><span>Source / licence valable pour toute l'archive</span><input id="photoZipSource" placeholder="Licence documentée, auteur, contrat…"/></label><label class="check-option rights-confirmation"><input type="checkbox" id="photoZipRights"/><span>Je confirme les droits de stockage et d'affichage de toutes les images de l'archive.</span></label><div class="form-footer"><small class="helper-text">Les dossiers ZIP doivent respecter le format vehicle_id/exterior|interior|detail|press|other/image.jpg.</small><button class="btn btn-primary" id="uploadPhotoZip" type="button">Importer l'archive →</button></div><div id="photoZipFeedback" class="admin-feedback" aria-live="polite"></div></div>
+            <div class="surface-card comparable-import-card"><div class="card-heading"><div><div class="eyebrow muted-eyebrow">FAIR MARKET / COUNTRY CALIBRATION</div><h3>Calibration de marché par pays</h3><p>Un coefficient n'est appliqué que s'il est récent, sourcé et explicitement vérifié.</p></div></div><form id="marketFactorForm" class="form-grid two-col compact-grid"><label class="field"><span>Code pays ISO</span><input id="marketCountry" maxlength="2" placeholder="DZ" required/></label><label class="field"><span>Coefficient (0,5 à 2,0)</span><input id="marketFactor" type="number" min="0.5" max="2" step="0.001" placeholder="1.00" required/></label><label class="field"><span>Date de référence</span><input id="marketFactorDate" type="date" required/></label><label class="field"><span>Source vérifiable</span><input id="marketFactorSource" placeholder="Étude locale, ventes agrégées…" required/></label><label class="field"><span>Statut</span><select id="marketFactorStatus"><option value="INDICATIVE">Indicatif</option><option value="VERIFIED">Vérifié</option></select></label><button class="btn btn-primary" type="submit">Enregistrer le facteur →</button></form><div id="marketFactorFeedback" class="admin-feedback" aria-live="polite"></div></div>
+            <div class="surface-card comparable-import-card"><div class="card-heading"><div><div class="eyebrow muted-eyebrow">FAIR REPAIR / COUNTRY CALIBRATION</div><h3>Coûts locaux de pièces et main-d'œuvre</h3><p>Le coût des réparations varie par pays. Un facteur local est nécessaire pour adapter les références génériques.</p></div></div><form id="repairFactorForm" class="form-grid two-col compact-grid"><label class="field"><span>Code pays ISO</span><input id="repairCountry" maxlength="2" placeholder="DZ" required/></label><label class="field"><span>Facteur (0,25 à 5,00)</span><input id="repairFactor" type="number" min="0.25" max="5" step="0.001" placeholder="1.00" required/></label><label class="field"><span>Date de référence</span><input id="repairFactorDate" type="date" required/></label><label class="field"><span>Source vérifiable</span><input id="repairFactorSource" placeholder="Factures ateliers, barème pièces…" required/></label><label class="field"><span>Statut</span><select id="repairFactorStatus"><option value="INDICATIVE">Indicatif</option><option value="VERIFIED">Vérifié</option></select></label><button class="btn btn-primary" type="submit">Enregistrer le facteur →</button></form><div id="repairFactorFeedback" class="admin-feedback" aria-live="polite"></div></div>
+            <div class="surface-card comparable-import-card"><div class="card-heading"><div><div class="eyebrow muted-eyebrow">FAIR VALUE / LAUNCH QUALITY GATE</div><h3>Contrôle de préparation au lancement</h3><p>Rapport de couverture des données, qualité du backtest et blocages de mise en production.</p></div><button class="btn btn-outline btn-small" id="runQualityCheck" type="button">Lancer le contrôle ↻</button></div><div id="qualityReport" class="empty-state">Déverrouillez l'administration puis lancez le contrôle qualité.</div></div>
+            <div class="surface-card comparable-import-card"><div class="card-heading"><div><div class="eyebrow muted-eyebrow">FAIR MARKET / VERIFIED COMPS</div><h3>Importer des ventes comparables vérifiées</h3><p>Collez un tableau JSON de transactions réelles associées à des fiches du catalogue.</p></div></div><label class="field"><span>Comparables (JSON array)</span><textarea id="comparableJson" rows="7" spellcheck="false" placeholder='[{"vehicle_id":"bmw-3-series-g20-330i","country_code":"DE","sale_year":2022,"mileage_km":45000,"price":31900,"currency_code":"EUR","sold_at":"2026-02-10","source":"Facture de vente vérifiée","verified":true}]'></textarea></label><div class="form-footer"><small class="helper-text">Au moins cinq ventes locales récentes, vérifiées et convertibles sont nécessaires pour afficher une valeur appuyée par le marché. Chaque source doit être légitime et documentée.</small><button class="btn btn-primary" id="importComparables">Importer les comparables →</button></div></div>
+            <div class="surface-card"><div class="card-heading"><div><div class="eyebrow muted-eyebrow">DATA EXPORT</div><h3>Exporter les référentiels</h3><p>Télécharge un instantané JSON des fiches et taux enregistrés.</p></div><button class="btn btn-outline btn-small" id="exportData">Exporter JSON ↓</button></div></div>
+          </div>
+        </section>
+
+        <footer class="app-footer"><div><span class="footer-mark">FV</span><span>FAIR VALUE <small>GLOBAL AUTOMOTIVE VALUATION</small></span></div><p>Independent by design. Transparent by default.</p><span>© 2026 FAIR VALUE · v0.3.1</span></footer>
+      </div>
+    </main>
+  </div>
+  <dialog class="vehicle-photo-lightbox" id="vehiclePhotoDialog"><form method="dialog"><button class="lightbox-close" aria-label="Fermer">×</button></form><img id="vehiclePhotoFull" alt="Photo du véhicule sélectionné"/><p id="vehiclePhotoCaption"></p></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
