@@ -252,8 +252,12 @@ async function loadCatalog(){
       if(target.dataset.loaded==='1'){target.classList.toggle('hidden');return;}
       button.disabled=true;button.textContent='Chargement…';
       try{
-        const response=await api(`/catalog/models/${encodeURIComponent(modelId)}/generations`);
-        target.innerHTML=(response.generations||[]).map(g=>`<details class="catalog-generation"><summary><b>${escapeHtml(g.generation)}</b> · ${g.year_start||'—'}–${g.year_end||'—'} · ${fmt(g.engine_count)} motorisations</summary><div class="catalog-engine-list" data-generation="${escapeHtml(g.id)}">Chargement des motorisations…</div></details>`).join('')||'<p>Aucune génération documentée.</p>';
+        const [response, photoResponse]=await Promise.all([
+          api(`/catalog/models/${encodeURIComponent(modelId)}/generations`),
+          api(`/catalog/models/${encodeURIComponent(modelId)}/photos`)
+        ]);
+        const photoMarkup=(photoResponse.photos||[]).map(p=>`<figure class="catalog-model-photo"><img loading="lazy" src="${escapeHtml(p.image_path)}" alt="${escapeHtml(p.caption||'Photo du modèle')}"/><figcaption>${escapeHtml(p.caption||'Photo')} · ${escapeHtml(p.author||'Auteur non renseigné')} · ${escapeHtml(p.license)}</figcaption></figure>`).join('');
+        target.innerHTML=(photoMarkup?'<div class="catalog-model-gallery">'+photoMarkup+'</div>':'<p>Aucune photo sous licence enregistrée pour ce modèle.</p>')+(response.generations||[]).map(g=>`<details class="catalog-generation"><summary><b>${escapeHtml(g.generation)}</b> · ${g.year_start||'—'}–${g.year_end||'—'} · ${fmt(g.engine_count)} motorisations</summary><div class="catalog-engine-list" data-generation="${escapeHtml(g.id)}">Chargement des motorisations…</div></details>`).join('')||'<p>Aucune génération documentée.</p>';
         target.dataset.loaded='1';target.classList.remove('hidden');button.textContent='Masquer les générations';
         target.querySelectorAll('[data-generation]').forEach(async container=>{
           try{
