@@ -11,7 +11,7 @@ def _csv_bytes():
         "asia,Kia,Sportage,NQ5,2021,,SUV,1.6 CRDi AWD,Diesel,4,1598,136,320,DCT,All Wheel Drive,10.0,190,5.8,4660,1865,1660,2755,1700",
         "asia,Kia,Old Model,Gen 1,2010,2015,Sedan,Old engine,Gasoline,4,1400,90,120,Manual,FWD,14,160,6.5,4000,1700,1400,2500,1000",
     ]
-    return "\\n".join(rows).encode("utf-8")
+    return "\n".join(rows).encode("utf-8")
 
 
 def test_import_hierarchical_catalog_and_block_unpriced_valuation(client):
@@ -48,10 +48,16 @@ def test_import_hierarchical_catalog_and_block_unpriced_valuation(client):
     assert len(technical_only) == 2
     assert all(v["pricing_available"] is False for v in technical_only)
 
-    from tests.test_app import sample_payload
-    payload = sample_payload()
-    payload["vehicle_id"] = technical_only[0]["id"]
-    payload["year"] = 2024
+    payload = {
+        "vehicle_id": technical_only[0]["id"], "country_code": "DZ", "year": 2024,
+        "mileage": 50000, "mileage_unit": "km", "accident": False,
+        "accident_severity": "none", "structural_damage": False,
+        "airbags_deployed": False, "repaired": False, "repainted_panels": 0,
+        "full_repaint": False, "scratches": "none", "dents": "none", "rust": "none",
+        "mechanical_issues": [], "interior_condition": "good",
+        "maintenance_history": "partial", "owners_count": 1, "import_status": "unknown",
+        "options": [], "photos": [], "notes": None
+    }
     valuation = client.post("/api/valuation", json=payload)
     assert valuation.status_code == 422
     assert "prix de référence vérifié" in valuation.json()["detail"]
