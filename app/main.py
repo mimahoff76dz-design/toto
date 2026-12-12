@@ -91,6 +91,7 @@ def row_to_vehicle(row):
         return None
     d = dict(row)
     d["active"] = bool(d.get("active", 1))
+    d["pricing_available"] = bool(d.get("pricing_available", float(d.get("msrp_usd") or 0) > 0))
     return d
 
 
@@ -136,6 +137,50 @@ def meta():
     }
 
 
+@app.get("/api/catalog/models")
+def catalog_models(q: str | None = None, brand: str | None = None, limit: int = 100, offset: int = 0):
+    limit = max(1, min(500, limit))
+    offset = max(0, offset)
+    clauses, params = [], []
+    if brand:
+        clauses.append("m.make = ?"); params.append(brand)
+    if q:
+        clauses.append("(m.make LIKE ? OR m.model LIKE ?)"); params.extend([f"%{q}%", f"%{q}%"])
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    with db_session() as conn:
+        rows = conn.execute("""SELECT m.*, COUNT(DISTINCT g.id) AS generation_count,
+            COUNT(DISTINCT e.id) AS engine_count
+            FROM catalog_models m
+            LEFT JOIN catalog_generations g ON g.model_id=m.id
+            LEFT JOIN catalog_engines e ON e.generation_id=g.id""" + where +
+            " GROUP BY m.id ORDER BY m.make COLLATE NOCASE,m.model COLLATE NOCASE LIMIT ? OFFSET ?",
+            params + [limit, offset]).fetchall()
+        total = conn.execute("SELECT COUNT(*) n FROM catalog_models m" + where, params).fetchone()["n"]
+    return {"total": total, "limit": limit, "offset": offset, "items": [dict(r) for r in rows]}
+
+
+@app.get("/api/catalog/models/{model_id}/generations")
+def catalog_model_generations(model_id: str):
+    with db_session() as conn:
+        model = conn.execute("SELECT * FROM catalog_models WHERE id=?", (model_id,)).fetchone()
+        if not model:
+            raise HTTPException(status_code=404, detail="Modèle introuvable.")
+        rows = conn.execute("""SELECT g.*, COUNT(e.id) AS engine_count
+            FROM catalog_generations g LEFT JOIN catalog_engines e ON e.generation_id=g.id
+            WHERE g.model_id=? GROUP BY g.id ORDER BY g.year_start,g.generation""", (model_id,)).fetchall()
+    return {"model": dict(model), "generations": [dict(r) for r in rows]}
+
+
+@app.get("/api/catalog/generations/{generation_id}/engines")
+def catalog_generation_engines(generation_id: str):
+    with db_session() as conn:
+        generation = conn.execute("SELECT * FROM catalog_generations WHERE id=?", (generation_id,)).fetchone()
+        if not generation:
+            raise HTTPException(status_code=404, detail="Génération introuvable.")
+        rows = conn.execute("SELECT * FROM catalog_engines WHERE generation_id=? ORDER BY engine_label", (generation_id,)).fetchall()
+    return {"generation": dict(generation), "engines": [dict(r) for r in rows]}
+
+
 @app.get("/api/brands")
 def brands():
     with db_session() as conn:
@@ -144,8 +189,9 @@ def brands():
 
 
 @app.get("/api/vehicles")
-def vehicles(brand: str | None = None, q: str | None = None, limit: int = 250):
-    limit = max(1, min(500, limit))
+def vehicles(brand: str | None = None, q: str | None = None, limit: int = 250, offset: int = 0):
+    limit = max(1, min(5000, limit))
+    offset = max(0, offset)
     clauses = ["active=1"]
     params = []
     if brand:
@@ -503,6 +549,8 @@ def create_valuation(request: ValuationRequest, http_request: Request):
         vehicle = row_to_vehicle(row)
         if not vehicle:
             raise HTTPException(status_code=404, detail="Véhicule non disponible dans le catalogue. Ajoutez-le via FAIR DATA.")
+        if not vehicle.get("pricing_available", float(vehicle.get("msrp_usd") or 0) > 0):
+            raise HTTPException(status_code=422, detail="Cette fiche est technique uniquement : aucun prix de référence vérifié n’est disponible pour cette version.")
         if not (vehicle["year_start"] <= payload["year"] <= vehicle["year_end"]):
             raise HTTPException(status_code=422, detail=f"Année hors de la plage de cette génération ({vehicle['year_start']}–{vehicle['year_end']}).")
         try:
