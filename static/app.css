@@ -47,3 +47,18 @@
 .photo-delete{border:1px solid #f0d7d4;background:#fff8f7;color:#ad5d55;border-radius:6px;padding:7px 9px;font-size:8px;font-weight:800;cursor:pointer}
 @media(max-width:700px){.vehicle-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gallery-photo img{height:100px}.photo-admin-item{grid-template-columns:64px minmax(0,1fr);}.photo-admin-item img{width:64px;height:50px}.photo-admin-item .photo-delete,.photo-admin-item>small{grid-column:2;justify-self:start}}
 .result-market-status{display:inline-flex;align-items:center;margin:8px 0 4px;padding:7px 10px;border-radius:7px;background:#fff3df;color:#875b20;font-size:10px;font-weight:700;line-height:1.45}.result-market-status.market-supported{background:#e5f3ec;color:#286f50}.quality-report{padding:16px;border:1px solid #dfe8e4;border-radius:12px;background:#fbfdfc}.quality-head{display:flex;justify-content:space-between;gap:10px;align-items:center;color:#a34739;font-size:12px}.quality-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:15px 0}.quality-metrics>div{padding:12px;border:1px solid #e3eae7;border-radius:8px;background:white}.quality-metrics b,.quality-metrics small{display:block}.quality-metrics b{font-size:19px;color:#203844}.quality-metrics small{font-size:9px;color:#718188;margin-top:3px}.quality-report h4{margin:8px 0}.quality-report ul{padding-left:20px}.quality-report li,.quality-report p{font-size:11px;line-height:1.55;color:#65757d}.quality-report p{margin-top:14px}@media(max-width:520px){.quality-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Hierarchical global vehicle catalogue */
+.catalog-model-details{margin-top:14px;padding-top:12px;border-top:1px solid var(--line,#e5e7eb)}
+.catalog-generation{padding:10px 0;border-bottom:1px solid var(--line,#e5e7eb)}
+.catalog-generation summary{cursor:pointer;line-height:1.6}
+.catalog-engine-list{padding:8px 0 4px 12px}
+.catalog-engine{display:grid;gap:4px;padding:10px 12px;margin:7px 0;border-left:2px solid var(--accent,#b58a53);background:rgba(120,120,120,.045);border-radius:4px}
+.catalog-engine small,.catalog-model-photo figcaption{font-size:12px;line-height:1.5;color:var(--muted,#777)}
+.catalog-engine em{font-size:11px;font-style:normal;font-weight:600;color:var(--muted,#777)}
+.catalog-model-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}
+.catalog-model-photo{margin:0}
+.catalog-model-photo img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px}
+.catalog-model-photo figcaption{padding-top:4px}
+@media(max-width:640px){.catalog-model-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
